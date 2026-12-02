@@ -57,7 +57,7 @@
 | `resumenmarcajes` | SELECT SUM MT, agregado FINAL, último registro | `_obtener_suma_mt_anterior` (320), `ejecutar_cierre_marcaje_real` (816-822), `obtener_ultimo_resumen_recurso_usuario` (58-102) | Cálculo y flujos posteriores |
 | `resumenmarcajes` | SELECT `SUM(pliegosIncorrectos)` de filas de operario (v20.24) | `_construir_query_suma_pliegos_incorrectos` (49-55), ejecutada en `ejecutar_cierre_marcaje_real` (836-843) | Solo FINAL, para la fila `F` |
 | `datossensados` | INSERT IGNORE | `mqtt_persistencia_simulada_service::procesar_persistencia_mqtt` (333) | Cada mensaje `-DATOS` con `numOp≠100` |
-| `datossensados` | DELETE (`numOp+actividad+mac`) | `cierres_service::ejecutar_cierre_marcaje_real` (864) | Todo cierre (también MT) |
+| `datossensados` | DELETE (`numOp+actividad+mac`) | `cierres_service::ejecutar_cierre_marcaje_real` (918) | Todo cierre (también MT) |
 | `datossensados` | SELECT (cantidad, tiempos) | `cierres_service::_obtener_datos_cierre_datossensados` (167-216) | Cierre |
 | `mensajes_mqtt` | INSERT IGNORE | `procesar_persistencia_mqtt` (324) | Cada mensaje `-DATOS` |
 | `mensajes_mqtt` | SELECT último `cantpliegos` por MAC | `_buscar_cantpliegos_anterior` (111-154) | Cada mensaje `-DATOS` |

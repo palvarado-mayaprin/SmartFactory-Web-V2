@@ -112,6 +112,23 @@ Consecuencias que hay que conocer antes de usar la fila `F` en reportes:
 
 **No se ha modificado**. Cualquier cambio de alcance requiere la decisión P-16 (con P-04/P-05), y afecta a las pruebas `tests/test_pliegos_incorrectos.py::test_fila_f_suma_solo_filas_de_operario` y `tests/test_cierre_marcaje.py::test_agregado_final_no_excluye_filas_f`.
 
+### 3.5 Revisión de `cantidadreal` contra el código (2026-12-02, fase 1 de "cantidades negativas") — manda el código
+
+Base `c177758` (v20.25.1). Solo lectura estática; sin BD, MQTT ni `logs/`. Detalle en `05-cantidadreal.md`.
+
+| # | Documento | Decía | Código real [C] | Resolución |
+|---|---|---|---|---|
+| DC1 | `05` §1 | Fórmula en `cierres_service.py:499-508`; suma MT 310-321; diagnóstico 324-410; agregado 815-861; rama `else` 830-834 | 544-549 (cálculo 540-549); 351-362; 365-451; 869-915; 884-888 | Corregido en `05` |
+| DC2 | `09` R-02 | Evidencia `499-508` | `540-549` | Corregido |
+| DC3 | `02` §2 | DELETE de `datossensados` en la línea 864 | 918 | Corregido |
+| DC4 | `05` §1 | "Si `cantidadreal < 0`, se escribe en `logs/cantidadreal_negativos.log`… el cierre continúa" (implica que la entrada corresponde a un cierre guardado) | El diagnóstico se escribe en `simular_cierre_marcaje` (567-605), **antes** de flags, existencia, publicación e INSERT; también desde `POST /simular-cierre`. Una entrada no prueba una fila guardada | `05` §1.3 y §5; nota en `04` §0 |
+| DC5 | `05` §1 | La fila `F` no se trataba como fuente de negativos | El agregado `F` no se comprueba ni se registra si es < 0 | `05` N16 |
+| DC6 | — (omisión) | `05` no mencionaba que el relevo MT y el retorno tras improductivo **vuelven a resolver la MAC** | `persistencia_marcajes_service.py:725-733`; `app.js:668-669` | `05` §1.2 y N14 |
+| DC7 | — (omisión) | Helpers `_obtener_cantreal`, `_obtener_tiempo_min/max`, `_obtener_duracion_minutos` | Código muerto (219-272), sin llamadores | `05` §0 |
+| DC8 | Comentario `cierres_service.py:815-816` "evita cerrar… mientras el ESP sigue enviando datos" | En MT no se publica paro y el DELETE (918) borra `datossensados` con el ESP enviando | Documentado en `05` §1.3; sin cambio de código |
+
+Sin discrepancias en los "hechos que no se deben olvidar" de `CLAUDE.md`: siguen siendo ciertos (`CLAUDE.md` no se modifica).
+
 ## 4. Decisiones aprobadas
 
 | Fecha | Quién | Decisión | Implementación |
