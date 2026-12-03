@@ -94,13 +94,15 @@ def test_insert_resumen_fallido_aborta_sin_delete(bd, mqtt, escritura_habilitada
 
 
 @pytest.mark.caracterizacion
-def test_cantidadreal_resta_mt_sin_filtrar_recurso_y_puede_ser_negativa(bd, tmp_path):
-    """R-02 / N1: la suma de MT no filtra recurso; el negativo se guarda y se registra en el log."""
+def test_cantidadreal_resta_mt_del_ciclo_por_recurso_y_puede_ser_negativa(bd, tmp_path):
+    """ADR docs/ai/15 (iteración 1, D-4/D-6/D-10): la suma de MT filtra recurso y la frontera por
+    idrelacion; sigue sin filtrar MAC. R-S4: el negativo se guarda sin truncar y se registra en el log."""
     preparar(bd, cantpliegos=0, suma_mt=1)
     sim = simular_cierre_marcaje(MARCAJE, "FINAL", 0)["simulacion"]
     assert sim["valores"]["cantreal_calculada"] == -1
     consulta_mt = [s for s in bd.sql("smartfactory") if "estado = 'MT'" in s][0]
-    assert "recurso" not in consulta_mt and "mac" not in consulta_mt
+    assert "recurso = 'PEG CAJ2'" in consulta_mt and "idrelacion > COALESCE" in consulta_mt
+    assert "mac" not in consulta_mt
     assert (tmp_path / "cantidadreal_negativos.log").exists()
 
 

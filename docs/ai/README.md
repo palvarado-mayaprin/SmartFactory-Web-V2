@@ -39,7 +39,7 @@ Además, cada documento separa estos cinco planos. **No los mezcles**:
 | [12-procedimiento-desarrollo.md](12-procedimiento-desarrollo.md) | **Procedimiento de 10 pasos**, matriz de autonomía, estrategia frontend/backend, mantenimiento | Siempre |
 | [13-entorno-desarrollo-bd.md](13-entorno-desarrollo-bd.md) | Propuesta (no implementada) de aislamiento de MySQL por entorno | Vas a necesitar SQL real o escrituras en desarrollo |
 | [14-resolucion-ot.md](14-resolucion-ot.md) | Diseño (no implementado) de la resolución de OT y tarea al abrir, adaptado de PRODIGOS V2 | Vas a tocar OP, OT, actividades o la tarea que se guarda en el resumen |
-| [15-adr-cantidadreal.md](15-adr-cantidadreal.md) | ADR **aprobado** salvo P-31 (no implementado): corrección de `cantidadreal` y de la fila `F` según las reglas D-4…D-13, opciones, simulación histórica, impacto y plan | Vas a tocar la resta de MT, el agregado `F` o los cierres |
+| [15-adr-cantidadreal.md](15-adr-cantidadreal.md) | ADR **aprobado** salvo P-31: corrección de `cantidadreal` (iteración 1, **implementada en v20.26.0**) y de la fila `F` (iteración 2, pendiente) según las reglas D-4…D-13, opciones, simulación histórica, impacto y plan | Vas a tocar la resta de MT, el agregado `F` o los cierres |
 | [auditoria/](auditoria/) | Instantáneas históricas de las fases 1 y 2 (no se editan) y el informe de cantidades negativas (2026-12-03) | Para rastrear el origen de un hallazgo |
 
 ## Fuentes de evidencia

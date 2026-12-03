@@ -348,18 +348,35 @@ def _obtener_ot_fijada(num_op: str, recurso: str, actividad: str, username: str,
             "estadoResolucion": None, "tituloOt": titulo, "query": query_wo_tk}
 
 
-def _construir_query_suma_mt_anterior(num_op: str, actividad: str) -> str:
+def _construir_query_suma_mt_anterior(num_op: str, actividad: str, recurso: str) -> str:
+    """
+    ΣMT del ciclo en curso de la clave OP + actividad + recurso (docs/ai/15 §3 y §6.1; D-4, D-6, D-7, D-10).
+
+    Solo cuentan los MT insertados después de la frontera: la última fila de operario (no 'F'),
+    por idrelacion, que sea un MD o FINAL de la clave o cualquier fila de otra clave en el mismo recurso.
+    """
+    num_op, actividad, recurso = limpiar_sql(num_op), limpiar_sql(actividad), limpiar_sql(recurso)
     return f"""
         SELECT SUM(cantidadreal)
         FROM smartfactory.resumenmarcajes
-        WHERE actividad = '{limpiar_sql(actividad)}'
-          AND numOp = '{limpiar_sql(num_op)}'
+        WHERE actividad = '{actividad}'
+          AND numOp = '{num_op}'
+          AND recurso = '{recurso}'
           AND estado = 'MT'
+          AND idrelacion > COALESCE((
+                SELECT MAX(p.idrelacion)
+                FROM smartfactory.resumenmarcajes p
+                WHERE p.recurso = '{recurso}'
+                  AND (p.estado IS NULL OR p.estado <> 'F')
+                  AND (   (p.numOp = '{num_op}' AND p.actividad = '{actividad}'
+                           AND (p.estado IS NULL OR p.estado = 'MD'))
+                       OR p.numOp <> '{num_op}' OR p.actividad <> '{actividad}')
+              ), 0)
     """
 
 
-def _obtener_suma_mt_anterior(num_op: str, actividad: str) -> Any:
-    return _consulta_un_valor(_construir_query_suma_mt_anterior(num_op, actividad), 0)
+def _obtener_suma_mt_anterior(num_op: str, actividad: str, recurso: str) -> Any:
+    return _consulta_un_valor(_construir_query_suma_mt_anterior(num_op, actividad, recurso), 0)
 
 
 def _obtener_diagnostico_cantidadreal_negativa(
@@ -425,7 +442,10 @@ def _obtener_diagnostico_cantidadreal_negativa(
             "suma_mt_anterior": suma_mt_anterior,
             "formula": f"{cantreal_original} - {suma_mt_anterior}",
             "cantreal_calculada": cantreal_calculada,
-            "regla": "cantidadreal = ultimo cantpliegos de datossensados - SUM(cantidadreal de MT anteriores)",
+            "regla": (
+                "cantidadreal = ultimo cantpliegos de datossensados - SUM(cantidadreal de los MT del ciclo "
+                "en curso de numOp + actividad + recurso)"
+            ),
         },
         "datos_cierre_datossensados": {
             "cantreal": datos_cierre.get("cantreal"),
@@ -438,10 +458,14 @@ def _obtener_diagnostico_cantidadreal_negativa(
         },
         "mt_anteriores": {
             "suma_utilizada": suma_mt_anterior,
-            "query_suma": _construir_query_suma_mt_anterior(num_op, actividad).strip(),
+            "query_suma": _construir_query_suma_mt_anterior(num_op, actividad, recurso).strip(),
             "estructura_tabla": _consultar_diagnostico("SHOW COLUMNS FROM smartfactory.resumenmarcajes"),
             "detalle_completo": _consultar_diagnostico(query_mt_detalle),
-            "nota": "La lógica vigente filtra MT por numOp + actividad + estado='MT'; no filtra recurso ni MAC.",
+            "nota": (
+                "La lógica vigente (v20.26, docs/ai/15) resta solo los MT de numOp + actividad + recurso con "
+                "idrelacion posterior al último MD/FINAL de esa clave o a la última fila de otra clave en el "
+                "mismo recurso. detalle_completo lista todos los MT de numOp + actividad, sin ese filtro."
+            ),
         },
         "optimus_wo_tk": {
             "wo_number": wo_number,
@@ -539,7 +563,7 @@ def simular_cierre_marcaje(
 
     datos_cierre = _obtener_datos_cierre_datossensados(num_op, actividad, mac)
     cantreal_original = datos_cierre["cantreal"]
-    suma_mt_anterior = _obtener_suma_mt_anterior(num_op, actividad)
+    suma_mt_anterior = _obtener_suma_mt_anterior(num_op, actividad, recurso)
 
     try:
         cantreal_calculada = float(cantreal_original or 0) - float(suma_mt_anterior or 0)

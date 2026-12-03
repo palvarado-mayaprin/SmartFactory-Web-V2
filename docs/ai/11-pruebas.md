@@ -1,8 +1,8 @@
 # 11 — Pruebas automatizadas
 
-## 1. Estado (2026-11-24) [C]
+## 1. Estado (2026-12-03) [C]
 
-- Infraestructura **mínima operativa**: pytest en un entorno aislado, **155 pruebas** (154 de comportamiento + 1 de consistencia de la documentación; 98 de ellas son de la resolución de OT, `14-resolucion-ot.md` iteraciones 1, 2 y 4). Ejecución ≈3 s. Además, 9 pruebas de Node: 3 de la validación pura del formulario de cierre y 6 de la elección de OT (iteración 5, v20.25.1).
+- Infraestructura **mínima operativa**: pytest en un entorno aislado, **163 pruebas** (162 de comportamiento + 1 de consistencia de la documentación; 98 de ellas son de la resolución de OT, `14-resolucion-ot.md` iteraciones 1, 2 y 4, y 8 de la ΣMT del ciclo, v20.26). Ejecución ≈3 s. Además, 9 pruebas de Node: 3 de la validación pura del formulario de cierre y 6 de la elección de OT (iteración 5, v20.25.1).
 - Antes de la Fase 5 no existía ninguna prueba. La validación era manual, en planta y con datos reales.
 - Frontend: solo la lógica pura de `static/js/cierre_validacion.js` (Node). El resto, sin pruebas automatizadas (ver §6).
 
@@ -46,6 +46,22 @@ Si `test_aislamiento.py` falla, **ninguna otra prueba es fiable**: corrige eso p
 | `escritura_habilitada` | Activa `ENABLE_REAL_*` **solo en los módulos** de persistencia y cierres (con los dobles activos) |
 | `cliente` | `TestClient` de la app sin eventos de ciclo de vida |
 
+### 4.1 Ejecutar la SQL real en `sqlite3` (v20.26)
+
+Cuando importa la **semántica** de una consulta y no solo su texto, una regla del doble puede responder con un *callable* que ejecute el SQL en `sqlite3` en memoria. Es biblioteca estándar y no necesita cambiar `conftest.py`:
+
+```python
+con = sqlite3.connect(":memory:")
+con.execute("ATTACH DATABASE ':memory:' AS smartfactory")   # para que valga "smartfactory.tabla"
+con.execute("CREATE TABLE smartfactory.resumenmarcajes (idrelacion INTEGER PRIMARY KEY AUTOINCREMENT, ...)")
+bd.responder(r"smartfactory\.resumenmarcajes",
+             lambda sql, _p: "Operación exitosa" if sql.lower().startswith("insert") else con.execute(sql).fetchall())
+```
+
+- Ejemplo completo: clase `Planta` en `tests/test_cantidadreal_ciclo.py`. Registra antes las reglas más específicas: gana la primera que coincide (`SHOW COLUMNS`, `datossensados`, `marcajeactivo`).
+- Solo sirve para SQL que también es válido en SQLite. `TIMESTAMPDIFF`, `INSERT IGNORE` y otras funciones de MySQL necesitan respuestas fijas.
+- **Diferencias de dialecto**: MySQL compara cadenas sin distinguir mayúsculas ni espacios finales (collation por defecto) [I]; SQLite sí los distingue. Usa valores exactos. Un verde aquí no sustituye la verificación en MySQL (§7).
+
 ## 5. Pruebas existentes
 
 | Archivo | Cubre |
@@ -53,7 +69,8 @@ Si `test_aislamiento.py` falla, **ninguna otra prueba es fiable**: corrige eso p
 | `test_aislamiento.py` | Las barreras de §3 |
 | `test_api_contrato.py` | Contrato HTTP que consume `app.js`: health, 422 de validación, 404 de usuario, 400 de OP, forma de `detail` en 409 |
 | `test_apertura_marcaje.py` | Flags desactivados; **orden INSERT → MQTT**; payload exacto de inicio; publicación fallida (R-04); máquina ocupada; sin MAC; error de BD en validación (R-03); `recursoalternativo` (P-09); improductivo 12345 (R-18) |
-| `test_cierre_marcaje.py` | Flags desactivados; **orden publicar → INSERT → INSERT F → DELETE → DELETE**; payload de paro; MT sin publicación y con relevo; pausa solo con MD; `variable01`; aborto si falla la publicación; INSERT de operario fallido → aborta sin DELETE (R-01 parcial, v20.24); negativo por MT sin filtrar (R-02); agregado `F` (R-13); retirada de memoria vía API |
+| `test_cierre_marcaje.py` | Flags desactivados; **orden publicar → INSERT → INSERT F → DELETE → DELETE**; payload de paro; MT sin publicación y con relevo; pausa solo con MD; `variable01`; aborto si falla la publicación; INSERT de operario fallido → aborta sin DELETE (R-01 parcial, v20.24); la consulta de MT filtra recurso y frontera, y el negativo se guarda y se registra (v20.26, `test_cantidadreal_resta_mt_del_ciclo_por_recurso_y_puede_ser_negativa`; antes "sin filtrar recurso", R-02); agregado `F` (R-13); retirada de memoria vía API |
+| `test_cantidadreal_ciclo.py` | Iteración 1 de `15-adr-cantidadreal.md` (v20.26): ejecuta la **SQL real** de `resumenmarcajes` en `sqlite3` (patrón de §4.1) encadenando cierres con `ejecutar_cierre_marcaje_real`. Cubre el ejemplo de 5 turnos (500, 700, 600, 400, 500); un improductivo con un MT antiguo en otra máquina (0, sin log); la reapertura tras FINAL; dos máquinas intercaladas; la pausa improductiva como frontera; un MT negativo del ciclo que se resta y un negativo que se guarda y se registra (R-S4); una corrección manual dentro del ciclo (D-13); y D-10, caso n=172 (325, no −541). No comprueba la fila `F` (iteración 2) |
 | `test_pliegos_incorrectos.py` | v20.24: buenos e incorrectos por separado en FINAL/MD/MT; cero; valores inválidos en el servicio y en la API (422) sin efectos; contrato anterior sin el campo → `NULL`; suma de la fila `F` sin filas `F` y `NULL` si falla; improductivo → `NULL`; regresión: `cantidadreal` y la consulta del agregado no cambian |
 | `test_resolucion_ot.py` | Funciones puras de `services/resolucion_ot_service.py` (`14-resolucion-ot.md`, iteración 1), sin dobles de BD: elegibilidad de la OP (orden de comprobación, valores nulos o desconocidos, `C` elegible); `resolver` con 0, 1 o varias OT, `ELEGIDA` con `str`/`int`, `OT_NO_CANDIDATA`, tarea repetida (`tk_seq` nulo, desempate por `tk_id`), OT o tarea no abiertas, orden de la OP 51847, títulos y entrada defectuosa (`ValueError`) |
 | `test_resolucion_ot_optimus.py` | Iteración 2 de `14-resolucion-ot.md`, con el doble `bd` (`optimus1`): `resolver_desde_optimus` (OP no numérica e improductivo `12345` sin consultas; OP inexistente, duplicada o no elegible sin leer `wo` ni tareas; `None` en cada consulta → `OPTIMUS_NO_DISPONIBLE`; límites de 101 OT y 501 tareas; OP sin OT sin leer tareas; `ELEGIDA` con SQL parametrizado y un `%s` por OT); actividades por `wo_job` y vigentes; contrato de `POST /api/op/ots` (200/409/503/422) y de `POST /api/op/buscar` (400 inexistente o cancelada; no busca `OP+"01"`). En `test_api_contrato.py`, el antiguo caso de rango pasa a `test_buscar_op_no_numerica_400` + `test_buscar_op_sin_rango_p20` (P-20) |
@@ -84,6 +101,6 @@ Elige por riesgo. No dupliques lo que ya está cubierto.
 
 ## 7. Límites conocidos
 
-- El doble de BD no ejecuta SQL: verifica **qué** se envía, no que sea válido en MySQL. La validez real requiere la BD de desarrollo (M-15).
+- El doble de BD no ejecuta SQL: verifica **qué** se envía, no que sea válido en MySQL. La validez real requiere la BD de desarrollo (M-15). El patrón `sqlite3` (§4.1) prueba la semántica de consultas portables, pero no la collation ni el rendimiento de MySQL.
 - `app.js` es un script con efectos al cargar (fetch y WebSocket); probarlo entero exigiría jsdom y dobles de red. No se justifica hoy.
 - El verificador de documentación comprueba rangos, no semántica. La revisión humana sigue siendo necesaria (`12-procedimiento-desarrollo.md` §5).

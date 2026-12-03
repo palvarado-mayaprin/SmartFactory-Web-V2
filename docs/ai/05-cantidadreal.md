@@ -6,7 +6,7 @@
 >
 > Ampliado el 2026-12-03 con el análisis del log y los resultados SQL (fases 2 y 3): causa raíz en **§9**; informe en `auditoria/2026-12-03-cantidades-negativas.md`.
 >
-> **Solución aprobada (fase 4a, salvo P-31; no implementada)**: `15-adr-cantidadreal.md`. Este documento describe el comportamiento **actual** hasta que se implemente.
+> **Solución aprobada (fase 4a, salvo P-31)**: `15-adr-cantidadreal.md`. **Iteración 1 implementada en v20.26.0** (2026-12-03): la resta de MT se acota al ciclo de OP + actividad + recurso (§1). La fila `F` sigue como antes hasta la iteración 2 (P-31). Las líneas citadas de `cierres_service.py` son las de v20.25.1 salvo donde se indica v20.26: en v20.26.0 las posteriores a la 351 se desplazan entre +17 y +24 (por ejemplo, 542 → 566, 870 → 894, 907 → 931). Confírmalas con Grep.
 
 ## 0. Mapa de lectores y escritores [C]
 
@@ -16,7 +16,7 @@
 | `mqtt_persistencia_simulada_service.py:192-195, 324` | Escribe | `mensajes_mqtt.cantpliegos`, `unidadesCalculadasConglomerado` | Cada mensaje `-DATOS` (incluido `numOp=100`). **No interviene** en `cantidadreal` |
 | `mqtt_persistencia_simulada_service.py:120-126` | Lee | `mensajes_mqtt.cantpliegos` (último por MAC) | Cada mensaje `-DATOS`, solo para el conglomerado |
 | `cierres_service.py:173-194` (`_obtener_datos_cierre_datossensados`) | **Lee** | `datossensados.cantpliegos`, `MIN/MAX(fechatiempo)` | Todo cierre (y `/simular-cierre`) |
-| `cierres_service.py:351-362` (`_obtener_suma_mt_anterior`) | **Lee** | `SUM(resumenmarcajes.cantidadreal)` `estado='MT'` | Todo cierre |
+| `cierres_service.py:351-379` en v20.26 (`_obtener_suma_mt_anterior`) | **Lee** | `SUM(resumenmarcajes.cantidadreal)` `estado='MT'` del ciclo de numOp + actividad + recurso | Todo cierre |
 | `cierres_service.py:613-625, 846` | **Escribe** (INSERT) | `resumenmarcajes.cantidadreal` (fila del operario) | Todo cierre real (FINAL/MD/MT) |
 | `cierres_service.py:870-876` | Lee | `SUM(resumenmarcajes.cantidadreal)` (todas las filas) | Solo FINAL |
 | `cierres_service.py:907-914` | **Escribe** (INSERT) | `resumenmarcajes.cantidadreal` (fila `F`, `username='SMARTFACTORY'`) | Solo FINAL |
@@ -31,26 +31,32 @@
 
 ## 1. Fórmula actual [C]
 
-Un único cálculo, en `simular_cierre_marcaje` (474-720), que el cierre real reutiliza (`ejecutar_cierre_marcaje_real` lo llama en 741-747 y toma sus `valores`): **simulado y real dan el mismo `cantidadreal`**. Pasos:
+Un único cálculo, en `simular_cierre_marcaje` (498-744), que el cierre real reutiliza (`ejecutar_cierre_marcaje_real` lo llama en 765-771 y toma sus `valores`): **simulado y real dan el mismo `cantidadreal`**. Pasos (v20.26.0):
 
 ```
-1. datos = _obtener_datos_cierre_datossensados(numOp, actividad, mac)        (540; SQL 173-194)
+1. datos = _obtener_datos_cierre_datossensados(numOp, actividad, mac)        (564; SQL 173-194)
      cantreal_original = COALESCE((SELECT cantpliegos FROM datossensados
                                     WHERE numOp=? AND actividad=? [AND mac=?]
                                     ORDER BY fechatiempo DESC LIMIT 1), 0)
      tiempo_inicio = MIN(fechatiempo), tiempo_final = MAX(fechatiempo)        (mismo filtro)
      duracion      = COALESCE(TIMESTAMPDIFF(MINUTE, MIN, MAX), 0)
-2. suma_mt_anterior = SUM(cantidadreal) FROM resumenmarcajes                 (542; SQL 351-358)
-                      WHERE actividad=? AND numOp=? AND estado='MT'          → 0 si NULL
-3. cantidadreal = float(cantreal_original or 0) − float(suma_mt_anterior or 0)   (544-549)
+2. suma_mt_anterior = SUM(cantidadreal) FROM resumenmarcajes                 (566; SQL 351-375)
+                      WHERE actividad=? AND numOp=? AND recurso=? AND estado='MT'
+                        AND idrelacion > frontera                            → 0 si NULL
+     frontera = COALESCE(MAX(idrelacion) de las filas de operario (estado NULL o <> 'F') del mismo
+                recurso que sean MD/FINAL de la clave o de otra numOp/actividad, 0)
+3. cantidadreal = float(cantreal_original or 0) − float(suma_mt_anterior or 0)   (568-573)
                   → int si es entero; SIN límite inferior
 ```
+
+Hasta v20.25.1 el paso 2 sumaba **todos** los MT de numOp + actividad, sin recurso ni frontera (R-02). Era la causa CR-1/CR-2 de §9.
 
 Filtros exactos [C]:
 - **Lectura de `datossensados`**: `numOp` + `actividad` + `mac` (el `AND mac` solo si `mac` no está vacía, 172). Sin filtro de fecha ni de `idmensaje`. La "última" fila es la de mayor `fechatiempo`, que **viene del payload del ESP** (`fecha`+`tiempo`, `mqtt_persistencia_simulada_service.py:92-94`), no de la hora del servidor. Sin desempate: con dos filas en el mismo segundo, MySQL elige cualquiera.
 - `COALESCE(…, 0)` cubre dos casos: ninguna fila y última fila con `cantpliegos` NULL. Como `MIN/MAX` sin `GROUP BY` siempre devuelven una fila, la rama `if not resultado` (197) **solo** se ejecuta si MySQL falla (`None`): entonces `cantreal=0`, tiempos = hora del servidor, duración 0.
-- **Suma de MT**: `numOp` + `actividad` + `estado='MT'`. **No** filtra por recurso, MAC, usuario, `wo_number`, fecha ni ciclo (R-02, R-34). Incluye MT de cualquier época, de cualquier máquina y con `cantidadreal` negativa. No incluye el MT que se está cerrando (aún no insertado).
+- **Suma de MT** (v20.26, `15-adr-cantidadreal.md` §3, D-4, D-6, D-7, D-10): `numOp` + `actividad` + `recurso` + `estado='MT'`, solo los insertados **después de la frontera** por `idrelacion` (orden de inserción, no los tiempos del ESP, ADR §4.2). La frontera es la última fila de operario del recurso que sea un MD (incluida la pausa improductiva) o un FINAL de la clave, o una fila de **otra** numOp/actividad (una máquina no tiene dos actividades abiertas a la vez). Las `F` no son frontera. **No** filtra por MAC, usuario ni `wo_number` (R-34: OT fuera de la clave). Incluye MT del ciclo con `cantidadreal` negativa. No incluye el MT que se está cerrando (aún no insertado).
 - **No se restan** `MD`, `NULL` (FINAL) ni `F`.
+- La subconsulta recorre las filas del recurso; no consta índice por `recurso` (ADR §6.1) [I: coste despreciable, sin medir en MySQL].
 - Tipos: `datossensados.cantpliegos` y `resumenmarcajes.cantidadreal` son `int` (`02-base-de-datos.md`). Si `float()` fallara, la excepción se captura y se guarda `cantreal_original` **sin restar** y sin diagnóstico (548-549); con columnas `int` no debería ocurrir [I].
 - Cuando el resultado es < 0 se escribe el diagnóstico (567-605, ver §5). **El cierre continúa sin cambios**: el negativo se guarda (README_V20_20) [C].
 
@@ -69,7 +75,7 @@ Se calcula **después** de insertar la fila del operario (846), así que la incl
 | **MD** | `'MD'` | último − ΣMT | No | Sí | Los MD **nunca** se restan después |
 | **MD pausa improductiva** | `'MD'`, `variable01=1` (612-617) | último − ΣMT | No | Sí | Solo MD (497-501). La UI lo fuerza (`app.js:494`) |
 | **MT** | `'MT'` | último − ΣMT (MT **anteriores**) | No | **No** | También borra `datossensados` (918). Devuelve `relevo_pendiente` (927-946) |
-| **Improductivo** (OP `12345`) | Según el tipo elegido; la UI permite FINAL, MD **o MT** (`templates/index.html:121-125`) | Misma fórmula con `numOp=12345`, `actividad`=motivo | Si FINAL: suma de **todos** los `12345`+motivo de la planta | Según tipo | `pliegosIncorrectos=NULL` (519-520). ΣMT de toda la planta (R-12) |
+| **Improductivo** (OP `12345`) | Según el tipo elegido; la UI permite FINAL, MD **o MT** (`templates/index.html:121-125`) | Misma fórmula con `numOp=12345`, `actividad`=motivo | Si FINAL: suma de **todos** los `12345`+motivo de la planta (hasta la iteración 2) | Según tipo | `pliegosIncorrectos=NULL` (519-520). ΣMT del ciclo en **su máquina** (v20.26; hasta v20.25.1, de toda la planta, R-12) |
 | **Sin datos de sensor** | — | `0 − ΣMT` | — | — | Tiempos = hora del servidor, duración 0 |
 | **Simulado** (`POST /simular-cierre`, `simular_cierre_marcaje`) | No escribe | Igual que el real | Texto con marcadores `<SUM(...)>` (648-653): **no calcula** el agregado | No | Sí escribe el log de negativos (§5). Sin llamadas desde la UI [C: `grep` en `static/`] |
 | **Real** (`POST /ejecutar-cierre-real`) | Escribe | El de la simulación | Calcula el agregado | FINAL/MD | Orden de efectos en §1.3 |
@@ -168,7 +174,7 @@ Resumen: **acumulado o incremental** → el código trata `cantpliegos` como **a
 
 ## 3. Ejemplos numéricos
 
-Valores inventados. Aritmética según el código [C]; comportamiento del contador según el supuesto indicado [?]. Se parte de una numOp+actividad **sin filas previas** en `resumenmarcajes`, salvo que se diga otra cosa.
+Valores inventados. Aritmética según el código **hasta v20.25.1** [C]; comportamiento del contador según el supuesto indicado [?]. Se parte de una numOp+actividad **sin filas previas** en `resumenmarcajes`, salvo que se diga otra cosa. Con v20.26 cambian E-B (el FINAL tras reabrir da 300: el MD es frontera) y E-C (el MT de otra máquina no se resta: 0). E-A, E-A' y E-D no cambian. La fila `F` sigue la fórmula anterior hasta la iteración 2.
 
 **E-A · MT → MT → FINAL** (misma máquina, el contador **no** se reinicia en el relevo):
 
@@ -190,9 +196,9 @@ Valores inventados. Aritmética según el código [C]; comportamiento del contad
 
 | # | Escenario | Resultado | Nivel | Evidencia |
 |---|---|---|---|---|
-| N1 | Filas MT de **otro recurso, usuario o fecha** con el mismo numOp+actividad | Se restan → negativo o infravalorado | **C** | *Corregido en la fase 3*: no es un "único evento". El log tiene **234 entradas** (2026-09-09 → 2026-12-02). Hay MT de otro recurso en 152 improductivos, pero N1 no es el escenario dominante en ningún caso (§9) |
-| N2 | Los improductivos comparten OP 12345 y motivo → **contaminación en toda la planta** | Negativos recurrentes | C | **183 casos** dominantes (Σ −3 880 592). Los 185 negativos improductivos salen de **3 filas MT**: 4772, 6466 y 8103 (§9.1, CR-2) |
-| N3 | MT → MD → reapertura de la misma OP y actividad: los MT anteriores siguen restando sobre un contador nuevo | Negativo o infravalorado | C (fórmula; datos: `d.csv`) / I (contador) | **31 + 11** casos (los 11 venían de N3/N4). MD/FINAL entre los MT y el cierre confirmado en 24 casos con `d.csv` (§9.2, CR-1) |
+| N1 | Filas MT de **otro recurso, usuario o fecha** con el mismo numOp+actividad | Hasta v20.25.1: se restan → negativo o infravalorado. **v20.26**: los de otro recurso o de un ciclo cerrado ya no se restan; los del mismo ciclo, sí (son del mismo contador) | **C** | *Corregido en la fase 3*: no es un "único evento". El log tiene **234 entradas** (2026-09-09 → 2026-12-02). Hay MT de otro recurso en 152 improductivos, pero N1 no es el escenario dominante en ningún caso (§9) |
+| N2 | Los improductivos comparten OP 12345 y motivo → **contaminación en toda la planta** | Hasta v20.25.1: negativos recurrentes. **v20.26**: la ΣMT se limita al ciclo en su máquina; 4772, 6466 y 8103 ya no se restan (D-10) | C | **183 casos** dominantes (Σ −3 880 592). Los 185 negativos improductivos salen de **3 filas MT**: 4772, 6466 y 8103 (§9.1, CR-2) |
+| N3 | MT → MD → reapertura de la misma OP y actividad: los MT anteriores siguen restando sobre un contador nuevo | Hasta v20.25.1: negativo o infravalorado. **v20.26**: el MD/FINAL es frontera; también un ciclo abandonado si la máquina hizo otra actividad (D-10, n=172) | C (fórmula; datos: `d.csv`) / I (contador) | **31 + 11** casos (los 11 venían de N3/N4). MD/FINAL entre los MT y el cierre confirmado en 24 casos con `d.csv` (§9.2, CR-1) |
 | N4 | MT → relevo: se reenvía el inicio; si el firmware reinicia el contador → (nuevo − MT) | Negativo o infravalorado | ? | P-01. **Ningún caso** confirmado en la fase 3: de los 12 N3/N4, 11 son N3 y el otro (n=172) resta un MT de hace 10 meses (§9.2) |
 | N5 | Sin filas DATOS (inicio no publicado, ESP apagado o desconectado, MQTT caído) **o error de MySQL en esa lectura** (E1) | 0, tiempos = ahora, duración 0; con MT previos → negativo | C | — |
 | N5b | Error de MySQL en la suma de MT (E1) | Se toma 0 → cantidad sobrevalorada | C (mecanismo) | — |
@@ -203,11 +209,11 @@ Valores inventados. Aritmética según el código [C]; comportamiento del contad
 | N10 | Doble cierre concurrente del mismo marcaje | 2 filas de resumen; la segunda puede ser 0 | C (sin guarda) / I (probabilidad) | — |
 | N11 | Reintento tras un cierre parcial (DELETE de `marcajeactivo` fallido) | Segunda fila `0 − MT`, tiempos = ahora | C | — |
 | N12 | El ESP se reinicia en mitad de la sesión | Infravalorado; con MT previos → negativo | ? / C (no se detecta) | — |
-| N13 | **Relevo sin `-DATOS` nuevos**: el MT borra `datossensados` (918) y el operario del relevo cierra antes de que llegue una lectura, o el ESP deja de enviar | `0 − ΣMT` → negativo (E-D) | C (mecanismo) / ? (frecuencia de envío del ESP) | R-02; caso particular de N5 |
+| N13 | **Relevo sin `-DATOS` nuevos**: el MT borra `datossensados` (918) y el operario del relevo cierra antes de que llegue una lectura, o el ESP deja de enviar | `0 − ΣMT` → negativo (E-D). **Sigue igual en v20.26**: los MT son del ciclo en curso | C (mecanismo) / ? (frecuencia de envío del ESP) | R-02; caso particular de N5 |
 | N14 | **MAC distinta entre el MT y el cierre siguiente**: el relevo y el retorno tras improductivo vuelven a resolver la MAC (`LIMIT 1` sin `ORDER BY`, `OR recursoalternativo`) | Lee el contador de otra MAC (o ninguno) y resta los MT del ciclo → negativo o erróneo | C (mecanismo) / ? (si hay filas ambiguas en `macdirectorio`) | §1.2; P-09. **No verificado** en la fase 3: las consultas por MAC sobre `mensajes_mqtt` se cancelaron por el volumen de la tabla. En el log, TRO PLA EC y PEG CAJ5 aparecen con 2 MAC, pero solo en improductivos de −1; no domina en ningún caso |
 | N15 | **Reloj del ESP** desfasado o reiniciado, o dos lecturas en el mismo segundo: la "última" fila por `fechatiempo` no es la más reciente | Se toma un `cantpliegos` antiguo (menor) → infravalorado o negativo | C (mecanismo) / ? (firmware) | §1, §2.3 |
 | N16 | **Fila `F` negativa** sin entrada en el log: el agregado suma filas negativas anteriores (de este u otro ciclo, o anteriores a v20.20) y no se comprueba | `F` < 0 aunque la fila del operario sea ≥ 0 | C | R-13; §5. Hoy solo hay **1** fila `F` negativa (2025-10, anterior al log). Lo frecuente es otra cosa: una `F` positiva pero **infravalorada**, porque incluye el negativo del operario y no se recalcula al corregirlo (§9.4, R-36) |
-| N17 | **Misma OP y actividad en otra OT** (`ELEGIDA`, v20.25): los MT de la OT A se restan en el cierre de la OT B | Negativo o infravalorado | C (mecanismo) / I (frecuencia) | R-34 |
+| N17 | **Misma OP y actividad en otra OT** (`ELEGIDA`, v20.25): los MT de la OT A se restan en el cierre de la OT B | Negativo o infravalorado. **v20.26**: solo si las dos OT se alternan en la misma máquina sin MD/FINAL entre ellas (la OT no está en la clave, ADR §3) [I: improbable] | C (mecanismo) / I (frecuencia) | R-34 |
 | N18 | **Fallo parcial no transaccional**: el INSERT de la fila del operario se hace, pero el DELETE de `marcajeactivo` no (con o sin el de `datossensados`), y se vuelve a cerrar | El reintento pasa la comprobación de existencia y recalcula: sin lecturas → `0 − ΣMT`; si el primer intento fue un MT, ese MT **se resta de su propio reintento**. (Si falla el INSERT, v20.24 aborta sin borrar y el reintento recalcula igual: no da negativo por sí mismo, R-33) | C | R-01, R-33; amplía N11 |
 | N19 | Doble cierre (N10) visto desde el log: el segundo cálculo ve `datossensados` ya borrado y, si el primero fue MT, su MT ya sumado | Entrada en el log aunque el segundo cierre termine en `NO_ENCONTRADO` (no se guarda) | C | §5; la UI evita el doble clic desde v20.24, el servidor no |
 | N20 | Lecturas con `numOp`/`actividad` del ESP distintas de las del marcaje (N6) cuando la del marcaje no tiene filas | `0 − ΣMT` → negativo con MT previos | C (mecanismo) | N6 |
@@ -254,7 +260,7 @@ Guía para leer el log en la fase 2. Este documento **no** reproduce su contenid
 | `mt_anteriores.query_suma` | SQL de la suma de MT | 441 |
 | `mt_anteriores.estructura_tabla` | `SHOW COLUMNS FROM resumenmarcajes` | 442 |
 | `mt_anteriores.detalle_completo` | `SELECT *` de los MT de numOp+actividad, `ORDER BY tiempoinicio ASC`: **qué filas se restaron** (recurso, usuario, fecha, MAC no consta en `resumenmarcajes`) | 396-403, 443 |
-| `mt_anteriores.nota` | Texto fijo: no filtra recurso ni MAC | 444 |
+| `mt_anteriores.nota` | Texto fijo. Hasta v20.25.1: "no filtra recurso ni MAC". Desde v20.26: describe la regla del ciclo y avisa de que `detalle_completo` lista todos los MT de numOp+actividad, también los que **no** se restaron | 444 (464 en v20.26) |
 | `optimus_wo_tk.wo_number/tk_id/query` | OT/tarea y la consulta usada (`marcajeactivo` si estaba fijada; Optimus si fue respaldo) | 446-450 |
 
 Lectura de `{ok, query, resultado}` (`_consultar_diagnostico` 133-148): `ok:false` + `error` ⇒ excepción; **`ok:true` con `resultado:null` ⇒ MySQL falló y `dtbSmartFactory` devolvió `None`** (no es "sin filas"); `resultado: []` ⇒ sin filas.
@@ -271,8 +277,8 @@ Lectura de `{ok, query, resultado}` (`_consultar_diagnostico` 133-148): `ok:fals
 
 ## 6. Esperado
 
-- Regla vigente declarada en el código: "cantidadreal = último cantpliegos de datossensados − SUM(cantidadreal de MT anteriores)" (`cierres_service.py:428`) [C].
-- [?] El ámbito correcto de "MT anteriores" (misma sesión, recurso, MAC, OT, fecha). **No hay una regla aprobada** (P-04).
+- **Regla aprobada** (Pablo, 2026-12-03; `15-adr-cantidadreal.md` §2-§3, D-4…D-13): un cierre resta solo los MT de la misma OP + actividad + recurso registrados después del último MD/FINAL de esa clave o de la última fila de otra actividad en la máquina. Sin truncar a 0 (R-S4). **Implementada en v20.26.0** (iteración 1). El texto de la regla en el diagnóstico está en `cierres_service.py:445-448`.
+- La fila `F` (D-5, D-11) está aprobada salvo P-31 y **no** implementada (iteración 2).
 
 ## 7. Riesgos al modificar
 
@@ -372,6 +378,19 @@ Una `F` negativa es rara (1 fila hoy). Lo habitual es una **`F` positiva pero fa
 | R-S6 | **Compatibilidad histórica**: el cambio no debe reescribir filas históricas (61 negativas, 203 corregidas). Hay que fijar qué pasa con los ciclos abiertos en el momento del despliegue y con las 3 filas contaminantes (4772, 6466, 8103) | §9.3, §9.5 |
 | R-S7 | **Verificación con datos históricos**: reproducir las 234 entradas del log con la regla nueva y compararlas con el valor actual y con las correcciones manuales. Esperado mínimo: 27 de 28 casos de §9.2 ≥ 0; improductivos según P-21. Las pruebas `caracterizacion` solo cambian con la decisión aprobada | §9.2, `11-pruebas.md` |
 | R-S8 | **No reintroducir** los menores: doble cierre (N19, guarda solo en la UI) y error de MySQL tomado como 0 (E1, R-03) | Menores |
+
+### 9.6.1 Estado tras la iteración 1 (v20.26.0, 2026-12-03)
+
+| CR | Estado |
+|---|---|
+| CR-1 | **Mitigado**: frontera MD/FINAL de la clave y, para el ciclo abandonado, fila de otra actividad en la máquina (D-10) |
+| CR-2 | **Mitigado**: la ΣMT de un improductivo se limita al ciclo en su máquina (D-7) |
+| CR-3 | **Pendiente**: fila `F` sin cambios hasta la iteración 2 (P-31) |
+| CR-4 | 4772, 6466 y 8103 siguen en la tabla (D-8), pero ningún cierre futuro las resta (D-10) |
+| CR-5 | Fuera del ciclo en curso, las correcciones ya no influyen. Dentro de él siguen influyendo: aceptado (D-13) |
+| E1 | Sin cambios (proyecto de cierres pendientes, D-12) |
+
+Verificado con pruebas en `sqlite3` (`tests/test_cantidadreal_ciclo.py`) y con la equivalencia frente a `simular_regla.py` (233/234 entradas del log ≥ 0; 28/28 de §9.2). **No verificado en MySQL real** (collation y rendimiento de la subconsulta): fase 4c.
 
 ### 9.7 Queda sin verificar [?]
 

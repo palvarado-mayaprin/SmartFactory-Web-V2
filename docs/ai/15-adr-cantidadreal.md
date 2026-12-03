@@ -3,9 +3,9 @@
 > **Estado: APROBADO (2026-12-03), salvo P-31, que solo afecta a la iteración 2.**
 > - Es la aprobación que exige `CLAUDE.md` para tocar un cálculo de producción.
 > - Pablo respondió P-21…P-30 (D-4…D-13, §2).
-> - **No hay código modificado.** Se implementa en la fase 4b (§9).
+> - **Iteración 1 implementada en v20.26.0** (fase 4b-1, 2026-12-03): ΣMT del ciclo (§6.1, primer bloque). Pendiente: revisión independiente (fase 4c-1) y verificación en producción. **Iteración 2 (fila `F`) sin implementar**: espera a P-31 (§9).
 >
-> Base: `2fd625b` (fase 3), v20.25.1. Líneas = `services/cierres_service.py` salvo que se indique otro archivo. Causa raíz y requisitos R-S1…R-S8: `05-cantidadreal.md` §9. Cifras reproducibles con `.trabajo-ia/cantidades-negativas/simular_regla.py` (carpeta fuera de Git). Sin nombres de usuario.
+> Base: `2fd625b` (fase 3), v20.25.1. Líneas = `services/cierres_service.py` **de v20.25.1** salvo que se indique otro archivo; en v20.26.0 las posteriores a la 351 se desplazan entre +17 y +24. Causa raíz y requisitos R-S1…R-S8: `05-cantidadreal.md` §9. Cifras reproducibles con `.trabajo-ia/cantidades-negativas/simular_regla.py` (carpeta fuera de Git). Sin nombres de usuario.
 
 ## 1. Contexto
 
@@ -266,7 +266,7 @@ Detalle de las 32 `F` productivas en `simulacion_fase4a.txt` §6.
 
 | Prueba | Marca | Hoy fija | Pasará a fijar | Iteración |
 |---|---|---|---|---|
-| `tests/test_cierre_marcaje.py::test_cantidadreal_resta_mt_sin_filtrar_recurso_y_puede_ser_negativa` | `caracterizacion` | La consulta de MT **no** contiene `recurso` | La consulta filtra `recurso` y la frontera por `idrelacion`. Se conserva la parte "el negativo se guarda y se registra" (R-S4) | 1 |
+| `tests/test_cierre_marcaje.py::test_cantidadreal_resta_mt_del_ciclo_por_recurso_y_puede_ser_negativa` (antes `…_sin_filtrar_recurso_…`) | `caracterizacion` | La consulta de MT **no** contenía `recurso` | La consulta filtra `recurso` y la frontera por `idrelacion`. Se conserva la parte "el negativo se guarda y se registra" (R-S4). **Hecho en v20.26.0** | 1 |
 | `tests/test_cierre_marcaje.py::test_agregado_final_no_excluye_filas_f` | `caracterizacion` | El agregado no contiene `estado` ni `recurso` | Excluye `F` y filtra `recurso` | 2 |
 | `tests/test_pliegos_incorrectos.py::test_cantidadreal_y_agregado_no_cambian` | — (regresión) | Texto exacto del agregado histórico en `sql_completo` | Texto nuevo (642-645) | 2 |
 | `tests/test_pliegos_incorrectos.py::test_fila_f_suma_solo_filas_de_operario` | — | `estado <> 'F'` y `numOp` | Igual, y además `recurso` (D-6) | 2 |
@@ -274,7 +274,7 @@ Detalle de las 32 `F` productivas en `simulacion_fase4a.txt` §6.
 - El helper `preparar` (`tests/test_cierre_marcaje.py:14-23`) **no cambia**: su regla `estado = 'MT'` sigue reconociendo la consulta nueva y devuelve un único valor.
 - El resto de la suite no debería cambiar [I]: comprobarlo con `pytest` en cada iteración.
 
-**Pruebas nuevas** (las de comportamiento ejecutan la SQL en `sqlite3` mediante un *callable* del doble, §6):
+**Pruebas nuevas** (las de comportamiento ejecutan la SQL en `sqlite3` mediante un *callable* del doble, §6). Las de la iteración 1 están en `tests/test_cantidadreal_ciclo.py` (v20.26.0). En la reapertura y las dos máquinas solo comprueban la fila del operario:
 
 | Prueba | Comprueba | Iteración |
 |---|---|---|
@@ -331,11 +331,11 @@ Una iteración por commit. Cada una lleva sus pruebas, `pytest` en verde, revisi
 
 | # | Alcance | Código | Docs | Requisito previo |
 |---|---|---|---|---|
-| **1** | **Resta de MT del ciclo** (D-4, D-6, D-7, D-10) | `_construir_query_suma_mt_anterior` y `_obtener_suma_mt_anterior` con `recurso` (351-362); llamada en 542; diagnóstico 428, 441, 444 | `05` §1, §4 (N1-N3, N13, N17), §6, §9; `09` R-02, R-12, R-34; `10` M-10; `11`; `CLAUDE.md` (hecho "`cantidadreal = …` sin acotar") | **Ninguno**: ADR aprobado y simulación completa (§7) |
+| **1** | **Resta de MT del ciclo** (D-4, D-6, D-7, D-10). **Implementada en v20.26.0** (2026-12-03): 163 pruebas en verde; la SQL da en `sqlite3` los mismos resultados que `suma_mt_del_ciclo` de la simulación (ejemplo de 5 turnos, D-10). Pendiente: fase 4c-1 | `_construir_query_suma_mt_anterior` y `_obtener_suma_mt_anterior` con `recurso` (351-362; en v20.26, 351-379); llamada en 542 (566); diagnóstico 428, 441, 444 (445, 461, 464) | `05` §1, §4 (N1-N3, N13, N17), §6, §9; `09` R-02, R-12, R-34; `10` M-10; `11`; `CLAUDE.md` (hecho "`cantidadreal = …` sin acotar") | **Ninguno**: ADR aprobado y simulación completa (§7) |
 | **2** | **Agregado `F`** (D-5, D-6, D-11) | Agregado real 870-876 (con la rama improductiva) y texto simulado 642-645; `_construir_query_suma_pliegos_incorrectos` con `recurso` (49-55) | `05` §1; `10` §3.4 y P-16; `09` R-13, R-36; `04` (agregado FINAL) | **P-31** respondida (y consumidor adaptado si hiciera falta) |
 | — | ~~Iteración 3 (E1)~~ → **proyecto "cierres pendientes"** (D-12): fuera de la fase 4, con su propio ADR en la fase 5 (`10` §5) | — | — | — |
 
-- **Versión** (p. ej. 20.26.0) y `readme/README_V20_26.md`: los decide Pablo al cerrar la iteración 1.
+- **Versión**: 20.26.0 (propuesta de Cowork; Pablo puede cambiarla al revisar) y `readme/README_V20_26.md`.
 - Despliegue solo con autorización: todas las instancias a la vez (§8.3).
 - **Fase 4c** (revisión independiente con datos de producción, solo lectura):
   1. Contrastar `simular_regla.py` con el código implementado: mismos resultados en los casos del log.
