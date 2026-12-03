@@ -1,9 +1,12 @@
-"""Iteración 1 del ADR docs/ai/15 (§3, §6.1, §8.1): resta de MT acotada al ciclo de OP + actividad + recurso.
+"""ADR docs/ai/15 (§3, §6.1, §8.1). Iteración 1: resta de MT acotada al ciclo de OP + actividad + recurso.
+Iteración 2 (v20.27): fila 'F' por OP + actividad + recurso sin 'F' anteriores (D-5, D-6), 'F' de improductivo
+limitada a su evento (D-11) e improductivos solo con FINAL (D-14).
 
 Las consultas y los INSERT de smartfactory.resumenmarcajes se ejecutan en sqlite3 en memoria mediante una
 respuesta callable del doble de BD (tests/conftest.py), así que se prueba la SQL real encadenando cierres con
-ejecutar_cierre_marcaje_real. Diferencia de dialecto: MySQL compara cadenas sin distinguir mayúsculas ni
-espacios finales [I]; aquí se usan valores exactos.
+ejecutar_cierre_marcaje_real. Diferencia de dialecto: en producción, actividad/estado/recurso usan
+utf8mb3_general_ci PAD SPACE (no distingue mayúsculas ni espacios finales; validado en MySQL, fase 4c-1) [C];
+SQLite sí los distingue. Aquí se usan valores exactos.
 """
 import sqlite3
 
@@ -62,6 +65,12 @@ class Planta:
             " AND actividad = ? AND (estado IS NULL OR estado <> 'F') ORDER BY idrelacion",
             (num_op, recurso, actividad))]
 
+    def filas_f(self, num_op=OP, recurso=REC, actividad=ACT):
+        """cantidadreal de las filas 'F' de la clave, por orden de inserción."""
+        return [v for (v,) in self.con.execute(
+            "SELECT cantidadreal FROM smartfactory.resumenmarcajes WHERE numOp = ? AND recurso = ?"
+            " AND actividad = ? AND estado = 'F' ORDER BY idrelacion", (num_op, recurso, actividad))]
+
 
 @pytest.fixture
 def planta(bd, escritura_habilitada):
@@ -75,6 +84,7 @@ def test_ejemplo_cinco_turnos(planta):
     for tipo, lectura in [("MT", 500), ("MT", 1200), ("MD", 1800), ("MT", 400), ("FINAL", 900)]:
         planta.cerrar(tipo, lectura)
     assert planta.operario() == [500, 700, 600, 400, 500]
+    assert planta.filas_f() == [2700]  # D-5: Σ filas de operario (iteración 2)
 
 
 def test_improductivo_no_hereda_mt_de_otra_maquina(planta, tmp_path):
@@ -91,14 +101,57 @@ def test_reapertura_tras_final_empieza_ciclo_nuevo(planta):
     assert planta.cerrar("MT", 200) == 200
     assert planta.cerrar("FINAL", 500) == 300
     assert planta.operario() == [300, 500, 200, 300]
+    assert planta.filas_f() == [800, 1300]  # D-5: la F nueva es el total acumulado, sin la F anterior
 
 
 def test_dos_maquinas_intercaladas(planta):
-    """D-6: la misma OP + actividad en dos máquinas; cada una resta solo sus MT."""
+    """D-6: la misma OP + actividad en dos máquinas; cada una resta solo sus MT y tiene su propia F."""
     planta.cerrar("MT", 100, recurso="PEG CAJ2")
     planta.cerrar("MT", 50, recurso="PEG CAJ3")
     assert planta.cerrar("FINAL", 250, recurso="PEG CAJ2") == 150
     assert planta.cerrar("FINAL", 80, recurso="PEG CAJ3") == 30
+    assert planta.filas_f(recurso="PEG CAJ2") == [250]
+    assert planta.filas_f(recurso="PEG CAJ3") == [80]
+
+
+def test_dos_fronteras_resta_solo_tras_la_ultima(planta):
+    """N-1 (4c-1): con dos MD en el ciclo, la frontera es el último (MAX), no el primero."""
+    for tipo, lectura in [("MT", 100), ("MD", 300), ("MT", 50), ("MD", 120), ("MT", 40)]:
+        planta.cerrar(tipo, lectura)
+    assert planta.cerrar("FINAL", 90) == 50  # 90 − 40; con el primer MD como frontera daría 0
+
+
+def test_fila_f_no_es_frontera(planta):
+    """N-2 (4c-1): una 'F' de la misma clave o de otra en la máquina no corta el ciclo de MT."""
+    planta.cerrar("MT", 500)
+    planta.fila(OP, REC, ACT, 999, "F")
+    planta.fila("51000", REC, "D-TIR-L", 999, "F")
+    assert planta.cerrar("FINAL", 900) == 400
+
+
+def test_f_improductiva_solo_su_evento(planta):
+    """D-11: cada F de un improductivo suma solo su evento, no el histórico del motivo en la máquina."""
+    imp = {"num_op": "12345", "actividad": "COMIDA"}
+    planta.cerrar("FINAL", 10, **imp)                                  # evento 1
+    planta.cerrar("FINAL", 4, **imp)                                   # evento 2: frontera = F anterior
+    planta.cerrar("FINAL", 7000, num_op="51000", actividad="D-TIR-L")  # otra actividad en la máquina
+    planta.fila("12345", REC, "COMIDA", 5, "MT")                       # MT histórico (antes de D-14)
+    assert planta.cerrar("FINAL", 8, **imp) == 3                       # evento 3: 8 − 5
+    assert planta.filas_f(num_op="12345", actividad="COMIDA") == [10, 4, 8]  # 8 = 5 + 3
+
+
+@pytest.mark.parametrize("tipo", ["MD", "MT"])
+def test_improductivo_solo_final_sin_efectos(bd, escritura_habilitada, cliente, tipo):
+    """D-14: MD o MT de un improductivo se rechaza antes de leer, publicar o escribir; la API responde 409."""
+    marcaje = {"numOp": "12345", "recurso": REC, "actividad": "COMIDA", "cantidad": "12345",
+               "username": "M1", "topic": f"{MAC}-OP", "mac": MAC}
+    r = ejecutar_cierre_marcaje_real(marcaje, tipo, 0, pausa_improductiva=(tipo == "MD"))
+    assert r == {"ok": False, "modo": "TIPO_CIERRE_NO_PERMITIDO",
+                 "mensaje": "Los marcajes improductivos solo se pueden cerrar como trabajo finalizado."}
+    respuesta = cliente.post("/api/marcajes/ejecutar-cierre-real",
+                                     json={"marcaje": marcaje, "tipo_cierre": tipo, "total_usuario": 0})
+    assert respuesta.status_code == 409 and respuesta.json()["detail"]["modo"] == "TIPO_CIERRE_NO_PERMITIDO"
+    assert bd.eventos == []  # sin SQL ni MQTT
 
 
 def test_pausa_improductiva_es_frontera(planta):

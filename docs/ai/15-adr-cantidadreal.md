@@ -1,9 +1,10 @@
 # 15 — ADR: corrección del cálculo de `cantidadreal` (fase 4a)
 
-> **Estado: APROBADO (2026-12-03), salvo P-31, que solo afecta a la iteración 2.**
+> **Estado: APROBADO (2026-12-03). P-31 respondida (D-15) y D-14 añadida el 2026-12-03.**
 > - Es la aprobación que exige `CLAUDE.md` para tocar un cálculo de producción.
 > - Pablo respondió P-21…P-30 (D-4…D-13, §2).
-> - **Iteración 1 implementada en v20.26.0** (fase 4b-1, 2026-12-03): ΣMT del ciclo (§6.1, primer bloque). Pendiente: revisión independiente (fase 4c-1) y verificación en producción. **Iteración 2 (fila `F`) sin implementar**: espera a P-31 (§9).
+> - **Iteración 1: implementada (`f106b99`, v20.26.0), revisada (fase 4c-1: APTA CON MENORES) y validada en MySQL** (`resultados_sql/4c1_*.csv`: los 6 casos y la consulta literal dan lo esperado; EXPLAIN: la subconsulta se ejecuta una vez y recorre ~9 762 filas, coste ~1 000).
+> - **Iteración 2 implementada en v20.27.0** (fase 4b-2, 2026-12-03): fila `F` (§6.1, bloques 2 y 3), `pliegosIncorrectos` de la `F` con `recurso`, improductivos solo con FINAL (D-14) y menores N-1, N-2, N-3 y N-6 de la 4c-1. Pendiente: revisión independiente (fase 4c-2).
 >
 > Base: `2fd625b` (fase 3), v20.25.1. Líneas = `services/cierres_service.py` **de v20.25.1** salvo que se indique otro archivo; en v20.26.0 las posteriores a la 351 se desplazan entre +17 y +24. Causa raíz y requisitos R-S1…R-S8: `05-cantidadreal.md` §9. Cifras reproducibles con `.trabajo-ia/cantidades-negativas/simular_regla.py` (carpeta fuera de Git). Sin nombres de usuario.
 
@@ -37,10 +38,12 @@ Entran como **decisiones**, no como opciones.
 | **D-6** | **Recurso en la clave**: la misma OP + actividad puede trabajarse en dos máquinas a la vez. La máquina forma parte de la clave en D-4 y en la `F` | P-24c |
 | **D-7** | **Improductivos**: mismas reglas, con la clave OP `12345` + motivo + recurso. El improductivo guarda **lo que contó la máquina durante él**, **sin aviso** de ningún tipo | P-21 |
 | **D-8** | **Correcciones manuales**: Pablo corrige `resumenmarcajes` a mano **sin un criterio fijo**. Editó a mano las filas 8103, 2136 y 2866. Las 61 filas negativas **no se corrigen** hasta verificar la solución. La referencia de verificación es la **regla nueva**, no las correcciones manuales | P-22, P-23, P-25 |
-| **D-9** | **Consumidores de la `F`**: *"Solo toma la última."* No suman varias `F`. D-5 es compatible: la última `F` es el total. **Abierto (P-31)**: ¿la última por OP + actividad o por OP + actividad + máquina? | P-26 |
+| **D-9** | **Consumidores de la `F`**: *"Solo toma la última."* No suman varias `F`. D-5 es compatible: la última `F` es el total. Por qué clave: D-15 | P-26 |
 | **D-10** | **Corte de ciclo por la máquina**: *"Una máquina no podrá tener dos actividades distintas abiertas a la vez."* Una fila de operario de **otra clave** (otra OP o actividad) en el **mismo recurso**, insertada después de un MT, también es **frontera** de la ΣMT | P-27 |
 | **D-11** | **`F` de improductivos**: *"Para los improductivos no se debería sumar ningún trabajo anterior; solo debe tomarse en cuenta la cantidad sensada durante esa actividad."* La `F` de un improductivo (OP `12345`) suma **solo las filas de operario del evento actual**, no el histórico del motivo. La fila de operario sigue D-4/D-10. Para los productivos, D-5 sin cambios | P-28 |
 | **D-12** | **Error de MySQL en el cálculo (E1)**: Pablo **no** quiere rechazar el cierre. Quiere que el operario pueda cerrar, que el marcaje quede en una tabla de **cierres pendientes** con los datos necesarios, que el sistema **reintente** y que, mientras tanto, se siga el **procedimiento MQTT normal** (paro) para que el contador se reinicie. **Fuera del alcance de la fase 4**: es un proyecto aparte (fase 5, con su ADR; `10` §5). Hasta entonces E1 se comporta como hoy (R-03) | P-29 |
+| **D-14** | **Improductivos solo con FINAL** (2026-12-03): un marcaje improductivo (OP `12345`) **solo** se cierra con **FINAL**, en la pantalla y en el servidor (`modo` `TIPO_CIERRE_NO_PERMITIDO`, 409). Un improductivo que cruza el turno queda como **dos eventos** (aceptado). Las `F` de improductivos **se suman** en los reportes. La pausa improductiva sigue siendo un MD de la actividad **productiva**; sobre un improductivo, el botón de pausa se oculta (Pablo, 2026-12-03) | — |
+| **D-15** | **Clave de la última `F`** (2026-12-03): los consumidores toman la última `F` **por OP + actividad + máquina**. Encaja con D-6; no hay que adaptar ningún consumidor | P-31 |
 | **D-13** | **Correcciones dentro del ciclo en curso**: *"De acuerdo."* Se acepta que corregir a mano un MT de un ciclo abierto cambie el cierre siguiente. Sin registro de correcciones por ahora; R-35 sigue como riesgo conocido | P-30 |
 
 Se mantiene **R-S4**: **no se trunca a 0**. El diagnóstico de negativos (v20.20, `05` §5) sigue activo.
@@ -64,7 +67,7 @@ F (solo FINAL; se calcula después del INSERT del operario, como hoy, así que l
 ```
 
 - **Frontera del evento improductivo**: usa la `F` anterior en lugar del FINAL anterior. Cuando se calcula el agregado, el FINAL actual ya está insertado y el código no conoce su `idrelacion` (`dtbSmartFactory` solo devuelve `"Operación exitosa"`). Cada FINAL va seguido de su `F` (907-914), así que la `F` anterior marca el final del evento anterior. Si aquel INSERT de la `F` falló (no se comprueba, R-01), el corte lo da la fila de otra clave que casi siempre hay entre dos eventos (D-10). Riesgo residual en §8.5.
-- En un improductivo sin MT, la `F` = la fila del FINAL. Con MT en el evento, la `F` = MT + FINAL = la última lectura del contador del evento.
+- **D-14** sustituye la discusión del MD/MT dentro de un improductivo: cada evento es **un único marcaje** cerrado con FINAL, así que su `F` = la fila del FINAL. La frontera del evento se mantiene por robustez frente a las filas históricas con MD/MT (con un MT histórico en el evento, la `F` = MT + FINAL = la última lectura del contador).
 - No cambia la lectura de `datossensados` (última `cantpliegos`, tiempos), que ya filtra por MAC.
 - **OT** (`wo_number`): **no** forma parte de la clave. La definición de negocio de actividad (§1.1) no la incluye. N17 (R-34) solo persiste si dos OT de la misma clave se alternan sin MD/FINAL entre ellas [I: improbable].
 
@@ -125,7 +128,7 @@ F (solo FINAL; se calcula después del INSERT del operario, como hoy, así que l
 
 ## 6. Recomendación: **opción A** (solo SQL, frontera por `idrelacion`)
 
-Es la más simple que cumple D-4…D-11, sin migración, y la simulación la respalda (§7). La semántica de la SQL se **prueba ejecutándola**: el doble de BD ya acepta respuestas *callable* (`tests/conftest.py:92, 102-103`). Una prueba puede dirigir las consultas y los INSERT de `smartfactory.resumenmarcajes` a `sqlite3` en memoria (biblioteca estándar, `ATTACH ':memory:' AS smartfactory`) y encadenar cierres reales con `ejecutar_cierre_marcaje_real`, sin cambiar `conftest.py` ni `preparar` (§8.1). Diferencia de dialecto que hay que tener en cuenta: en MySQL la comparación de cadenas no distingue mayúsculas ni espacios finales (collation por defecto [I]); en SQLite sí. Las pruebas usan valores exactos.
+Es la más simple que cumple D-4…D-11, sin migración, y la simulación la respalda (§7). La semántica de la SQL se **prueba ejecutándola**: el doble de BD ya acepta respuestas *callable* (`tests/conftest.py:92, 102-103`). Una prueba puede dirigir las consultas y los INSERT de `smartfactory.resumenmarcajes` a `sqlite3` en memoria (biblioteca estándar, `ATTACH ':memory:' AS smartfactory`) y encadenar cierres reales con `ejecutar_cierre_marcaje_real`, sin cambiar `conftest.py` ni `preparar` (§8.1). Diferencia de dialecto que hay que tener en cuenta: en producción, `actividad`, `estado` y `recurso` usan `utf8mb3_general_ci` **PAD SPACE**, que no distingue mayúsculas ni espacios finales, y no hay variantes de escritura [C: fase 4c-1, `resultados_sql/4c1_*.csv`]; `numOp` es `int`. SQLite sí los distingue. Las pruebas usan valores exactos.
 
 ### 6.1 Consultas propuestas
 
@@ -161,7 +164,7 @@ WHERE actividad = '{actividad}' AND numOp = '{num_op}' AND recurso = '{recurso}'
 ```
 
 - MySQL admite la subconsulta sobre la misma tabla en un SELECT (la restricción es solo para UPDATE/DELETE).
-- Con D-10, la subconsulta recorre las filas del **recurso**. No consta un índice por `recurso` (`02`: solo `numOp` MUL), así que es un recorrido de la tabla (~10 000 filas hoy) por cierre: despreciable [I]. No se propone un índice.
+- Con D-10, la subconsulta recorre las filas del **recurso**. No consta un índice por `recurso` (`02`: solo `numOp` MUL), así que es un recorrido de la tabla (~10 000 filas hoy) por cierre: despreciable [I]. No se propone un índice. **Medido (4c-1)** [C]: EXPLAIN muestra que se ejecuta una vez y recorre ~9 762 filas (coste ~1 000).
 - Una ΣMT `NULL` (no hay MT en el ciclo) → 0, como hoy (`_consulta_un_valor`, 157-164).
 - **`pliegosIncorrectos` de la `F`** (49-55): D-6 pone la máquina en la clave de la `F`, así que se añade `AND recurso = '{recurso}'`. Su alcance "todos los ciclos" coincide con D-5. En los improductivos guarda `NULL` (519-520) y no le afecta D-11.
 - `duracion` y `MIN/MAX` de la `F` dejan de duplicarse con las `F` anteriores (R-13). En los improductivos se limitan al evento (D-11).
@@ -267,9 +270,10 @@ Detalle de las 32 `F` productivas en `simulacion_fase4a.txt` §6.
 | Prueba | Marca | Hoy fija | Pasará a fijar | Iteración |
 |---|---|---|---|---|
 | `tests/test_cierre_marcaje.py::test_cantidadreal_resta_mt_del_ciclo_por_recurso_y_puede_ser_negativa` (antes `…_sin_filtrar_recurso_…`) | `caracterizacion` | La consulta de MT **no** contenía `recurso` | La consulta filtra `recurso` y la frontera por `idrelacion`. Se conserva la parte "el negativo se guarda y se registra" (R-S4). **Hecho en v20.26.0** | 1 |
-| `tests/test_cierre_marcaje.py::test_agregado_final_no_excluye_filas_f` | `caracterizacion` | El agregado no contiene `estado` ni `recurso` | Excluye `F` y filtra `recurso` | 2 |
-| `tests/test_pliegos_incorrectos.py::test_cantidadreal_y_agregado_no_cambian` | — (regresión) | Texto exacto del agregado histórico en `sql_completo` | Texto nuevo (642-645) | 2 |
-| `tests/test_pliegos_incorrectos.py::test_fila_f_suma_solo_filas_de_operario` | — | `estado <> 'F'` y `numOp` | Igual, y además `recurso` (D-6) | 2 |
+| `tests/test_cierre_marcaje.py::test_agregado_final_excluye_filas_f_y_filtra_recurso` (antes `…_no_excluye_filas_f`) | `caracterizacion` | El agregado no contenía `estado` ni `recurso` | Excluye `F` y filtra `recurso`. **Hecho en v20.27.0** | 2 |
+| `tests/test_pliegos_incorrectos.py::test_cantidadreal_y_agregado_no_cambian` | — (regresión) | Texto exacto del agregado histórico en `sql_completo` | Texto nuevo (`_construir_query_agregado_final`). **Hecho en v20.27.0** | 2 |
+| `tests/test_pliegos_incorrectos.py::test_fila_f_suma_solo_filas_de_operario` | — | `estado <> 'F'` y `numOp` | Igual, y además `recurso` (D-6). **Hecho en v20.27.0** | 2 |
+| `tests/test_pliegos_incorrectos.py::test_improductivo_guarda_null` | — | Cerraba un improductivo con MD | Lo cierra con FINAL (D-14). **Hecho en v20.27.0** | 2 |
 
 - El helper `preparar` (`tests/test_cierre_marcaje.py:14-23`) **no cambia**: su regla `estado = 'MT'` sigue reconociendo la consulta nueva y devuelve un único valor.
 - El resto de la suite no debería cambiar [I]: comprobarlo con `pytest` en cada iteración.
@@ -307,22 +311,22 @@ Detalle de las 32 `F` productivas en `simulacion_fase4a.txt` §6.
 
 - Hoy cada `F` ya es acumulativa, pero **con doble conteo** (suma las `F` anteriores). Con D-5, la **última `F` de la clave es el total** y las anteriores quedan **sustituidas**.
 - **D-9**: los consumidores **toman solo la última `F`**; no suman varias. Es compatible con D-5.
-- **Abierto (P-31)**: con D-6 la `F` pasa a ser **por máquina**. Con dos máquinas en la misma OP+actividad, hoy una `F` suma las dos. Si el consumidor toma "la última `F`" por OP+actividad **sin máquina**, con la regla **perdería la otra máquina**. Hay que saberlo (y adaptar el consumidor si hace falta) **antes de la iteración 2**. No bloquea la iteración 1.
-- En los improductivos (D-11), cada `F` es **un evento**: la última `F` de un motivo ya no es un total acumulado. [?] No consta que algún consumidor use las `F` improductivas.
+- **D-15 (respuesta a P-31)**: con D-6 la `F` pasa a ser **por máquina**, y los consumidores toman la última `F` **por OP + actividad + máquina**. No hay que adaptar ningún consumidor.
+- En los improductivos (D-11), cada `F` es **un evento**: la última `F` de un motivo ya no es un total acumulado. Los reportes **suman** las `F` de improductivos (D-14).
 - En la API, `agregado_final` solo se devuelve en la respuesta del cierre. La UI no lo usa [C: `grep` en `static/`, `templates/` y `api/`].
 
 ### 8.5 Riesgos residuales
 
 | Riesgo | Efecto | Mitigación |
 |---|---|---|
-| **P-31**: consumidor que toma la última `F` por OP+actividad sin máquina | Con dos máquinas en la misma OP+actividad, pierde la producción de una | Responder P-31 antes de la iteración 2 |
 | Ciclo abandonado **sin** otra actividad posterior en la máquina | Se sigue restando el MT antiguo (no hay frontera) | 0 casos en el log; la máquina casi siempre hace otra cosa entre medias |
 | Dos marcajes a la vez en el mismo recurso (carrera de la apertura, R-06) | D-10 cortaría un relevo legítimo → relevo **sobrevalorado** (no negativo) | La apertura lo impide salvo carrera; 0 casos en el log (§7.1) |
 | `F` improductiva cuya `F` anterior no se insertó (INSERT de `F` no comprobado, R-01) y sin otra actividad entre los dos eventos | La `F` suma también el evento anterior | Improbable; aceptado |
 | Fila insertada a mano con fecha antigua | Su `idrelacion` alto la hace parecer reciente | D-8 (Pablo edita, no inserta); documentarlo |
 | Corrección manual de un MT del ciclo en curso | Cambia el cierre siguiente sin rastro (CR-5 dentro del ciclo, R-35) | Aceptado (D-13) |
 | Negativos históricos en las `F` de actividades reabiertas | `F` infravalorada | §8.2; corrección manual posterior (D-8) |
-| Collation de MySQL frente a SQLite en las pruebas | Una prueba en verde no garantiza igualdad con mayúsculas o espacios distintos | Valores exactos; verificación con datos reales en la fase 4c |
+| Collation de MySQL frente a SQLite en las pruebas | Una prueba en verde no garantiza igualdad con mayúsculas o espacios distintos | **Cerrado (4c-1)** [C]: `utf8mb3_general_ci` PAD SPACE y 0 variantes de escritura; los 6 casos dan lo mismo en MySQL |
+| Doble `limpiar_sql` (N-4 de 4c-1) y filas manuales con `numOp`/`actividad` `NULL` (N-5) | Un apóstrofo en la clave impide que coincida; una fila `NULL` no es frontera | Riesgos conocidos R-37 y R-38 (`09`); no se tocan |
 | E1 (error de MySQL tomado como 0) | Sobrevalora o da negativo sin aviso (n=4) | Proyecto de cierres pendientes (D-12, fase 5) |
 
 ## 9. Plan de implementación (fase 4b)
@@ -331,11 +335,11 @@ Una iteración por commit. Cada una lleva sus pruebas, `pytest` en verde, revisi
 
 | # | Alcance | Código | Docs | Requisito previo |
 |---|---|---|---|---|
-| **1** | **Resta de MT del ciclo** (D-4, D-6, D-7, D-10). **Implementada en v20.26.0** (2026-12-03): 163 pruebas en verde; la SQL da en `sqlite3` los mismos resultados que `suma_mt_del_ciclo` de la simulación (ejemplo de 5 turnos, D-10). Pendiente: fase 4c-1 | `_construir_query_suma_mt_anterior` y `_obtener_suma_mt_anterior` con `recurso` (351-362; en v20.26, 351-379); llamada en 542 (566); diagnóstico 428, 441, 444 (445, 461, 464) | `05` §1, §4 (N1-N3, N13, N17), §6, §9; `09` R-02, R-12, R-34; `10` M-10; `11`; `CLAUDE.md` (hecho "`cantidadreal = …` sin acotar") | **Ninguno**: ADR aprobado y simulación completa (§7) |
-| **2** | **Agregado `F`** (D-5, D-6, D-11) | Agregado real 870-876 (con la rama improductiva) y texto simulado 642-645; `_construir_query_suma_pliegos_incorrectos` con `recurso` (49-55) | `05` §1; `10` §3.4 y P-16; `09` R-13, R-36; `04` (agregado FINAL) | **P-31** respondida (y consumidor adaptado si hiciera falta) |
+| **1** | **Resta de MT del ciclo** (D-4, D-6, D-7, D-10). **Implementada en v20.26.0** (2026-12-03): 163 pruebas en verde; la SQL da en `sqlite3` los mismos resultados que `suma_mt_del_ciclo` de la simulación (ejemplo de 5 turnos, D-10). **Revisada (4c-1) y validada en MySQL** | `_construir_query_suma_mt_anterior` y `_obtener_suma_mt_anterior` con `recurso` (351-362; en v20.26, 351-379); llamada en 542 (566); diagnóstico 428, 441, 444 (445, 461, 464) | `05` §1, §4 (N1-N3, N13, N17), §6, §9; `09` R-02, R-12, R-34; `10` M-10; `11`; `CLAUDE.md` (hecho "`cantidadreal = …` sin acotar") | **Ninguno**: ADR aprobado y simulación completa (§7) |
+| **2** | **Agregado `F`** (D-5, D-6, D-11, D-15) e **improductivos solo con FINAL** (D-14). **Implementada en v20.27.0** (2026-12-03): 168 pruebas en verde; la SQL de la `F` da en `sqlite3` lo mismo que `agregado_f` de la simulación (5 turnos 2 700, reapertura, otra máquina, D-11; 167 536 historias aleatorias sin diferencias). Pendiente: fase 4c-2 | `_construir_query_agregado_final` (nuevo; lo usan el texto simulado y el agregado real), `_construir_query_suma_pliegos_incorrectos` con `recurso`; validación D-14 al inicio de `simular_cierre_marcaje`; `templates/index.html` y `static/js/app.js` (`mostrarPanelCierreMarcajeUsuario`: solo FINAL y sin botón de pausa en improductivos) | `05` §1, §1.1; `10` §3.4, P-16, P-31; `09` R-13, R-36, R-37, R-38; `04` (agregado FINAL y validación); `11`; `CLAUDE.md` | **Hecho**: P-31 respondida (D-15), sin adaptar consumidores |
 | — | ~~Iteración 3 (E1)~~ → **proyecto "cierres pendientes"** (D-12): fuera de la fase 4, con su propio ADR en la fase 5 (`10` §5) | — | — | — |
 
-- **Versión**: 20.26.0 (propuesta de Cowork; Pablo puede cambiarla al revisar) y `readme/README_V20_26.md`.
+- **Versión**: iteración 1 → 20.26.0 (`readme/README_V20_26.md`); iteración 2 → 20.27.0 (`readme/README_V20_27.md`).
 - Despliegue solo con autorización: todas las instancias a la vez (§8.3).
 - **Fase 4c** (revisión independiente con datos de producción, solo lectura):
   1. Contrastar `simular_regla.py` con el código implementado: mismos resultados en los casos del log.
@@ -351,16 +355,12 @@ Una iteración por commit. Cada una lleva sus pruebas, `pytest` en verde, revisi
 | R-S2 improductivos | D-7: clave con recurso, sin heredar de otras máquinas, sin aviso. `F` = evento (D-11) |
 | R-S3 correcciones | Ordenar por `idrelacion` las hace inocuas en el **orden**. Dentro del ciclo siguen influyendo, sin rastro: aceptado (D-13) |
 | R-S4 no ocultar | Sin truncar; el diagnóstico sigue |
-| R-S5 `F` y ERP | D-5/D-11 sin `F` anteriores, recalculada desde las filas; consumidores: D-9 y **P-31** |
+| R-S5 `F` y ERP | D-5/D-11 sin `F` anteriores, recalculada desde las filas; consumidores: D-9 y D-15 (última `F` por OP + actividad + máquina) |
 | R-S6 histórico | Sin reescrituras (§8.2) |
 | R-S7 verificación | 28/28 de §9.2; **233/234 ≥ 0**; el restante es E1 (§7) |
 | R-S8 menores | N19 sin cambios; E1 → proyecto de cierres pendientes (D-12) |
 
 ## 10. Preguntas abiertas
 
-| P | Pregunta | Por qué |
-|---|---|---|
-| **P-31** | Los consumidores toman **la última `F`** (D-9): ¿la última por **OP + actividad** o por **OP + actividad + máquina**? | Con D-6 hay una `F` por máquina. Si se toma la última por OP + actividad y hay dos máquinas, se pierde la producción de una (§8.4). **Solo afecta a la iteración 2** |
-
-Respondidas el 2026-12-03 (§2): P-26 → D-9; P-27 → D-10; P-28 → D-5 y D-11; P-29 → D-12 (proyecto aparte); P-30 → D-13.
+Ninguna. Respondidas el 2026-12-03 (§2): P-26 → D-9; P-27 → D-10; P-28 → D-5 y D-11; P-29 → D-12 (proyecto aparte); P-30 → D-13; **P-31 → D-15**.
 

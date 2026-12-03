@@ -46,13 +46,44 @@ def _sql_entero_o_null(valor: int | None) -> str:
     return "NULL" if valor is None else str(int(valor))
 
 
-def _construir_query_suma_pliegos_incorrectos(num_op: str, actividad: str) -> str:
+def _construir_query_suma_pliegos_incorrectos(num_op: str, actividad: str, recurso: str) -> str:
     # Suma solo filas de operario (excluye 'F') para no acumular agregados anteriores (R-13).
+    # v20.27 (docs/ai/15 §6.1, D-6): la máquina forma parte de la clave de la fila F.
     return f"""SELECT SUM(pliegosIncorrectos)
 FROM smartfactory.resumenmarcajes
 WHERE actividad = '{actividad}'
   AND numOp = '{num_op}'
+  AND recurso = '{recurso}'
   AND (estado IS NULL OR estado <> 'F');"""
+
+
+def _construir_query_agregado_final(num_op: str, actividad: str, recurso: str) -> str:
+    """
+    Agregado de la fila 'F' del cierre FINAL (docs/ai/15 §3 y §6.1; D-5, D-6, D-11, D-14, D-15).
+    Se ejecuta después del INSERT del operario, así que lo incluye. Recibe valores ya limpios.
+
+    Productivo: filas de operario (sin 'F') de OP + actividad + recurso; la última F es el total.
+    Improductivo: solo el evento actual, posterior a la última 'F' o MD de la clave o a la última fila
+    de operario de otra clave en el mismo recurso. Con D-14 es la fila del FINAL; la frontera se
+    mantiene por las filas históricas con MD/MT.
+    """
+    frontera_evento = ""
+    if str(num_op) == OP_IMPRODUCTIVO:
+        frontera_evento = f"""
+  AND idrelacion > COALESCE((
+        SELECT MAX(p.idrelacion)
+        FROM smartfactory.resumenmarcajes p
+        WHERE p.recurso = '{recurso}'
+          AND (   (p.numOp = '{num_op}' AND p.actividad = '{actividad}' AND p.estado IN ('F', 'MD'))
+               OR ((p.numOp <> '{num_op}' OR p.actividad <> '{actividad}')
+                   AND (p.estado IS NULL OR p.estado <> 'F')))
+      ), 0)"""
+    return f"""SELECT SUM(cantidadreal), MIN(tiempoinicio), MAX(tiempofinal), SUM(duracion)
+FROM smartfactory.resumenmarcajes
+WHERE actividad = '{actividad}'
+  AND numOp = '{num_op}'
+  AND recurso = '{recurso}'
+  AND (estado IS NULL OR estado <> 'F'){frontera_evento};"""
 
 
 def obtener_ultimo_resumen_recurso_usuario(recurso: str, username: str) -> dict[str, Any]:
@@ -525,6 +556,16 @@ def simular_cierre_marcaje(
         }
 
     num_op = limpiar_sql(marcaje.get("numOp") or marcaje.get("num_op"))
+
+    # D-14 (v20.27, docs/ai/15): un improductivo solo se cierra como FINAL. Se rechaza antes de
+    # cualquier lectura, publicación MQTT o escritura.
+    if num_op == OP_IMPRODUCTIVO and tipo_cierre != "FINAL":
+        return {
+            "ok": False,
+            "modo": "TIPO_CIERRE_NO_PERMITIDO",
+            "mensaje": "Los marcajes improductivos solo se pueden cerrar como trabajo finalizado.",
+        }
+
     recurso = limpiar_sql(marcaje.get("recurso"))
     actividad = limpiar_sql(marcaje.get("actividad"))
     cantidad = limpiar_sql(marcaje.get("cantidad") or 0)
@@ -663,11 +704,8 @@ WHERE numOp = '{num_op}'
     insert_resumen_final = None
     query_pliegos_final = None
     if tipo_cierre == "FINAL":
-        query_agregado_final = f"""SELECT SUM(cantidadreal), MIN(tiempoinicio), MAX(tiempofinal), SUM(duracion)
-FROM smartfactory.resumenmarcajes
-WHERE actividad = '{actividad}'
-  AND numOp = '{num_op}';"""
-        query_pliegos_final = _construir_query_suma_pliegos_incorrectos(num_op, actividad)
+        query_agregado_final = _construir_query_agregado_final(num_op, actividad, recurso)
+        query_pliegos_final = _construir_query_suma_pliegos_incorrectos(num_op, actividad, recurso)
 
         insert_resumen_final = f"""/* Luego de insertar el resumen del usuario, se calcula el agregado de la actividad y se inserta el cierre final SMARTFACTORY. */
 INSERT INTO smartfactory.resumenmarcajes
@@ -891,12 +929,7 @@ def ejecutar_cierre_marcaje_real(
         insert_final_ejecutado = None
         agregado_final = None
         if tipo_cierre == "FINAL":
-            query_agregado = f"""
-                SELECT SUM(cantidadreal), MIN(tiempoinicio), MAX(tiempofinal), SUM(duracion)
-                FROM smartfactory.resumenmarcajes
-                WHERE actividad = '{actividad}'
-                  AND numOp = '{num_op}'
-            """
+            query_agregado = _construir_query_agregado_final(num_op, actividad, recurso)
             agregado = dtbSmartFactory(query_agregado).consultaSmartFactory()
             queries_ejecutados.append(query_agregado)
 
@@ -913,7 +946,7 @@ def ejecutar_cierre_marcaje_real(
 
             # Pliegos incorrectos de la fila F = suma de las filas de operario (sin 'F').
             # Si la consulta falla o no hay valores, se guarda NULL (no registrado).
-            query_pliegos = _construir_query_suma_pliegos_incorrectos(num_op, actividad)
+            query_pliegos = _construir_query_suma_pliegos_incorrectos(num_op, actividad, recurso)
             suma_pliegos = dtbSmartFactory(query_pliegos).consultaSmartFactory()
             queries_ejecutados.append(query_pliegos)
             pliegos_incorrectos_final = None

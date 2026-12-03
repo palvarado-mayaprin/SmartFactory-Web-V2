@@ -107,12 +107,14 @@ def test_cantidadreal_resta_mt_del_ciclo_por_recurso_y_puede_ser_negativa(bd, tm
 
 
 @pytest.mark.caracterizacion
-def test_agregado_final_no_excluye_filas_f(bd, escritura_habilitada):
-    """R-13 / N8: el agregado FINAL suma todas las filas de numOp+actividad, incluidas las 'F'."""
+def test_agregado_final_excluye_filas_f_y_filtra_recurso(bd, escritura_habilitada):
+    """ADR docs/ai/15 (iteración 2, D-5/D-6; antes R-13 / N8): el agregado FINAL suma solo las filas de
+    operario de numOp + actividad + recurso, sin las 'F' anteriores. Productivo: sin frontera de evento."""
     preparar(bd)
     ejecutar_cierre_marcaje_real(MARCAJE, "FINAL", 0)
     agregado = [s for s in bd.sql("smartfactory") if "MIN(tiempoinicio)" in s][0]
-    assert "estado" not in agregado and "recurso" not in agregado
+    assert "recurso = 'PEG CAJ2'" in agregado and "(estado IS NULL OR estado <> 'F')" in agregado
+    assert "idrelacion" not in agregado
 
 
 def test_api_cierre_quita_el_marcaje_de_memoria(cliente, bd, escritura_habilitada):

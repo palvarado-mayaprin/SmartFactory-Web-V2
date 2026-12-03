@@ -76,6 +76,7 @@ def test_fila_f_suma_solo_filas_de_operario(bd, escritura_habilitada):
     assert r["agregado_final"]["pliegosIncorrectos"] == 35
     consulta = [s for s in bd.sql("smartfactory") if "SUM(pliegosIncorrectos)" in s][0]
     assert "estado <> 'F'" in consulta and "numOp = '51151'" in consulta
+    assert "recurso = 'PEG CAJ2'" in consulta  # D-6 (v20.27): la máquina está en la clave de la F
     assert insert_f(bd).rstrip().endswith(", 35)")
 
 
@@ -91,7 +92,7 @@ def test_improductivo_guarda_null(bd, escritura_habilitada):
     preparar(bd)
     improductivo = {**MARCAJE, "numOp": "12345", "actividad": "COMIDA"}
     bd.responder(r"FROM smartfactory.marcajeactivo", [(12345, "PEG CAJ2", "COMIDA", "M1", MARCAJE["topic"])])
-    r = ejecutar_cierre_marcaje_real(improductivo, "MD", 0, pliegos_incorrectos=9)
+    r = ejecutar_cierre_marcaje_real(improductivo, "FINAL", 0, pliegos_incorrectos=9)  # D-14: solo FINAL
     assert r["ok"] is True and r["valores"]["pliegosIncorrectos"] is None
     assert insert_usuario(bd).rstrip(";").endswith(", NULL)")
 
@@ -105,10 +106,13 @@ def test_cantidadreal_y_agregado_no_cambian(bd):
                   "tiempofinal", "duracion_minutos", "totalUsuario"):
         assert sin["valores"][clave] == con["valores"][clave]
     assert con["valores"]["cantreal_calculada"] == 380
-    agregado_historico = (
+    agregado = (  # v20.27 (docs/ai/15 §6.1, D-5/D-6): por recurso y sin filas 'F'
         "SELECT SUM(cantidadreal), MIN(tiempoinicio), MAX(tiempofinal), SUM(duracion)\n"
         "FROM smartfactory.resumenmarcajes\n"
         "WHERE actividad = 'H TIR FG'\n"
-        "  AND numOp = '51151';"
+        "  AND numOp = '51151'\n"
+        "  AND recurso = 'PEG CAJ2'\n"
+        "  AND (estado IS NULL OR estado <> 'F');"
     )
-    assert agregado_historico in con["base_datos"]["sql_completo"]
+    assert agregado in con["base_datos"]["sql_completo"]
+    assert agregado in sin["base_datos"]["sql_completo"]

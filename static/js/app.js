@@ -341,10 +341,23 @@ function mostrarPanelCierreMarcajeUsuario(marcaje) {
     `;
 
     // Pliegos incorrectos (v20.24): siempre empieza en 0; no aplica a tiempos improductivos (OP 12345).
+    const esImproductivo = String(marcaje.numOp || "") === "12345";
     const inputPliegosIncorrectos = document.getElementById("pliegosIncorrectosCierre");
     if (inputPliegosIncorrectos) inputPliegosIncorrectos.value = "0";
-    document.getElementById("campoPliegosIncorrectos")
-        ?.classList.toggle("hidden", String(marcaje.numOp || "") === "12345");
+    document.getElementById("campoPliegosIncorrectos")?.classList.toggle("hidden", esImproductivo);
+
+    // D-14 (v20.27): un improductivo solo se cierra como FINAL (el servidor también lo exige).
+    // Sin MD/MT ni pausa improductiva, que es un MD.
+    const selectTipoCierre = document.getElementById("tipoCierreMarcaje");
+    if (selectTipoCierre) {
+        for (const opcion of selectTipoCierre.options) {
+            const noPermitida = esImproductivo && opcion.value !== "FINAL";
+            opcion.hidden = noPermitida;
+            opcion.disabled = noPermitida;
+        }
+        if (esImproductivo) selectTipoCierre.value = "FINAL";
+    }
+    document.getElementById("botonPausaImproductiva")?.classList.toggle("hidden", esImproductivo);
 
     card.classList.remove("hidden");
 }

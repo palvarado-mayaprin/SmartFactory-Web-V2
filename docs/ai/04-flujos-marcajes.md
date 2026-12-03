@@ -16,7 +16,7 @@ Conceptos:
 |---|---|---|---|---|---|---|
 | Apertura productiva `persistencia_marcajes_service::iniciar_marcaje_real_bd` (211-388) | `iniciar-real-bd`, `iniciar-improductivo-bd`, relevo MT, retorno tras improductivo | (2026-11-24) **Resolución de OT** en Optimus, solo lectura (233-254; el relevo la hereda sin consultar Optimus). Un rechazo termina aquí, sin consultas a SmartFactory. Después, validaciones V1-V7 | **INSERT `marcajeactivo`** (305) | **Publicar inicio** `{mac}-OP` (330-352) | Log `APERTURA_REAL_OK` | El marcaje **queda abierto**; respuesta `ok:true` con un mensaje de aviso |
 | Apertura improductiva `::iniciar_marcaje_improductivo_bd` (392-538) | `iniciar-improductivo` | `SIN_TAREA` sin consultar Optimus (411); V1-V7 | INSERT (461) | Publicar inicio (486-508) | Log | Igual |
-| Cierre FINAL / MD `cierres_service::ejecutar_cierre_marcaje_real` (724-968) | `ejecutar-cierre-real` | Cálculo y validaciones, incluida (2026-11-24) la lectura de la OT fijada en `marcajeactivo` (`_obtener_ot_fijada`; si falla → 409 `ERROR_BD_OT` sin efectos); si `cantidadreal` < 0, diagnóstico y **escritura en `logs/cantidadreal_negativos.log`** (567-605, antes de flags, existencia y publicación: `05-cantidadreal.md` §1.3 y §5); SELECT de existencia (787-805) | **Publicar paro** (823-841) | INSERT resumen (846); **si falla → aborta (409) sin DELETE** (v20.24) [+ agregado `F` y suma de pliegos incorrectos (869-915) si FINAL] | DELETE `datossensados` (918) → DELETE `marcajeactivo` (922) | Si `publicar` devuelve `ok:false` → **aborta sin tocar la BD**. ⚠️ Puede devolver `ok:true` con el broker caído (R-04) |
+| Cierre FINAL / MD `cierres_service::ejecutar_cierre_marcaje_real` (724-968) | `ejecutar-cierre-real` | Cálculo y validaciones (v20.27: un improductivo con MD o MT → 409 `TIPO_CIERRE_NO_PERMITIDO` **antes de cualquier lectura**, D-14), incluida (2026-11-24) la lectura de la OT fijada en `marcajeactivo` (`_obtener_ot_fijada`; si falla → 409 `ERROR_BD_OT` sin efectos); si `cantidadreal` < 0, diagnóstico y **escritura en `logs/cantidadreal_negativos.log`** (567-605, antes de flags, existencia y publicación: `05-cantidadreal.md` §1.3 y §5); SELECT de existencia (787-805) | **Publicar paro** (823-841) | INSERT resumen (846); **si falla → aborta (409) sin DELETE** (v20.24) [+ agregado `F` y suma de pliegos incorrectos (869-915) si FINAL] | DELETE `datossensados` (918) → DELETE `marcajeactivo` (922) | Si `publicar` devuelve `ok:false` → **aborta sin tocar la BD**. ⚠️ Puede devolver `ok:true` con el broker caído (R-04) |
 | Cierre MT (misma función) | `ejecutar-cierre-real` | Igual | — (no publica) | INSERT resumen `MT` (si falla → aborta sin DELETE, v20.24) | DELETEs | No aplica |
 | Cierre heredado `persistencia_marcajes_service::cerrar_marcaje_real_bd` (541-623) | `cerrar-real-bd` (sin botón) | SELECT | DELETE `marcajeactivo` | — | — | Sin MQTT, sin resumen, sin borrar `datossensados` |
 
@@ -145,8 +145,9 @@ En Optimus no existen las actividades COMIDA/MANTO/… → `wo_number=0, tk_id=0
 
 ### Problemas
 
-- R-12: las cantidades de los improductivos se contaminan entre sí.
-- R-13: agregado `F` acumulativo.
+- R-12: las cantidades de los improductivos se contaminan entre sí (mitigado en v20.26 y v20.27).
+- R-13: agregado `F` acumulativo (mitigado en v20.27: la `F` de un improductivo es su evento, D-11).
+- (v20.27, D-14) Un improductivo solo se cierra con FINAL; si cruza el turno, quedan dos eventos.
 - R-18: `cantidadcot` incoherente.
 - R-19: el `onchange` lanza el inicio.
 
@@ -159,6 +160,7 @@ En Optimus no existen las actividades COMIDA/MANTO/… → `wo_number=0, tk_id=0
 **UI** `app.js::ejecutarCierreRealMarcajeActivoDelUsuario` (670-682) → `procesarCierreRealMarcajeActivoDelUsuario` (684-854):
 0. (v20.24) `cierreEnCurso` impide un segundo envío mientras el primero no termina (doble clic).
 1. Toma `tipoCierreMarcaje` (por defecto **FINAL**, `index.html:122`) y `totalUsuarioCierre` (vacío → 0).
+   - (v20.27, D-14) En OP 12345, `mostrarPanelCierreMarcajeUsuario` oculta y deshabilita MD y MT, fija FINAL y oculta el botón *PAUSA POR ACTIVIDAD IMPRODUCTIVA* (`#botonPausaImproductiva`).
    - (v20.24) Toma `pliegosIncorrectosCierre` (empieza en 0 cada vez que se muestra el panel) y lo valida con `validarPliegosIncorrectos` (`static/js/cierre_validacion.js`): entero ≥ 0, sin decimales; vacío → 0. Si no es válido, avisa y no continúa. En OP 12345 el campo está oculto y se envía `null`.
 2. Si el marcaje es 12345, consulta antes el contexto de retorno (§5.3).
 3. Confirmación. (v20.24) Si no es improductivo, muestra **Pliegos buenos (total reportado)** y **Pliegos incorrectos**.
@@ -168,6 +170,7 @@ En Optimus no existen las actividades COMIDA/MANTO/… → `wo_number=0, tk_id=0
 1. `simular_cierre_marcaje` (474-720) valida:
    - el tipo de cierre;
    - que `pausa_improductiva` solo vaya con MD;
+   - (v20.27, D-14) que un improductivo (OP 12345) sea FINAL: si no, `{ok: false, modo: "TIPO_CIERRE_NO_PERMITIDO"}` sin leer, publicar ni escribir (la API responde 409; `/simular-cierre` responde 400 con el mensaje, como sus otras validaciones);
    - los campos críticos `numOp, recurso, actividad, username, topic`;
    - (v20.24) `pliegos_incorrectos`: `None` o entero ≥ 0 (también lo valida Pydantic con 422). En OP 12345 se fuerza `NULL`.
 2. Calcula la cantidad, los tiempos y `wo_number/tk_id`.
@@ -182,9 +185,12 @@ En Optimus no existen las actividades COMIDA/MANTO/… → `wo_number=0, tk_id=0
    ```sql
    SELECT SUM(cantidadreal), MIN(tiempoinicio), MAX(tiempofinal), SUM(duracion)
    FROM resumenmarcajes
-   WHERE actividad = ? AND numOp = ?
+   WHERE actividad = ? AND numOp = ? AND recurso = ?
+     AND (estado IS NULL OR estado <> 'F')
+     -- solo OP 12345 (D-11): AND idrelacion > frontera del evento
    ```
-   (v20.24) Después, `SELECT SUM(pliegosIncorrectos) … WHERE actividad, numOp AND (estado IS NULL OR estado <> 'F')`: suma solo filas de operario, de todos los ciclos. Si falla o no hay valores → `NULL`. Semántica completa de la fila `F` y decisión pendiente: `10-decisiones-pendientes.md` §3.4 (P-16).
+   (v20.27, `_construir_query_agregado_final`; `15-adr-cantidadreal.md` D-5, D-6, D-11, D-15) Solo filas de operario de la clave con recurso, sin `F` anteriores; en un improductivo, solo su evento. Hasta v20.26 sumaba todas las filas de numOp+actividad, `F` incluidas (R-13).
+   (v20.24) Después, `SELECT SUM(pliegosIncorrectos) … WHERE actividad, numOp, recurso (v20.27) AND (estado IS NULL OR estado <> 'F')`: suma solo filas de operario, de todos los ciclos. Si falla o no hay valores → `NULL`. Semántica completa de la fila `F`: `10-decisiones-pendientes.md` §3.4.
    Seguido de `INSERT (…, username='SMARTFACTORY', estado='F', …, pliegosIncorrectos)`.
    - Si ese SELECT falla (`None`), la fila `F` **se inserta igualmente** con la cantidad y los tiempos del operario actual (`cierres_service.py:884-888`) [C] (E2). Ver `05-cantidadreal.md`.
    - Antes, en el paso 2, un error de MySQL en las lecturas de `datossensados` o de la suma de MT se convierte en 0 sin aviso y el cierre continúa (E1, `05-cantidadreal.md`).
@@ -201,14 +207,14 @@ En Optimus no existen las actividades COMIDA/MANTO/… → `wo_number=0, tk_id=0
 ### Esperado
 
 - "Cierre definitivo de actividad, inserta resumen usuario + resumen SMARTFACTORY estado F" (docstring 731-740) [C, declarado].
-- [?] Si el agregado debe excluir las filas `F` anteriores o filtrar por recurso (P-04).
+- (v20.27) El agregado excluye las filas `F` anteriores y filtra por recurso (`15-adr-cantidadreal.md` D-5, D-6) [C, decisión aprobada].
 
 ### Problemas
 
 - R-01: cierre no atómico.
-- R-02: resta de MT ajenos.
+- R-02: resta de MT ajenos (mitigado en v20.26).
 - R-04: paro con éxito falso.
-- R-13: agregado `F` acumulativo.
+- R-13: agregado `F` acumulativo (mitigado en v20.27; las `F` históricas no se reescriben).
 - R-20: DELETE de `marcajeactivo` sin recurso.
 - R-21: sin log de auditoría de cierres.
 
@@ -219,6 +225,7 @@ En Optimus no existen las actividades COMIDA/MANTO/… → `wo_number=0, tk_id=0
 ### 5.1 MD normal [C]
 
 - Igual que FINAL, pero con `estado='MD'` y **sin** agregado `F`.
+- (v20.27, D-14) Solo para marcajes productivos: con OP 12345, 409 `TIPO_CIERRE_NO_PERMITIDO`.
 - Publica el paro y libera la máquina.
 - Los MD **no** se restan en los cálculos posteriores (solo se restan los MT; `05-cantidadreal.md`).
 
@@ -226,7 +233,7 @@ En Optimus no existen las actividades COMIDA/MANTO/… → `wo_number=0, tk_id=0
 
 `app.js:478-593`, `cierres_service.py:497-501, 612-617`:
 
-1. Botón *PAUSA POR ACTIVIDAD IMPRODUCTIVA* → exige `total_usuario`.
+1. Botón *PAUSA POR ACTIVIDAD IMPRODUCTIVA* → exige `total_usuario`. (v20.27, D-14) Solo se muestra si el marcaje es **productivo**: la pausa es un MD de la actividad productiva.
 2. Cierre **MD forzado** con `pausa_improductiva=true` → el INSERT lleva `variable01 = 1`.
 3. Si el cierre va bien → el operario elige un motivo → `POST /iniciar-improductivo` con el mismo usuario y recurso.
 4. Si la apertura del improductivo falla, **el MD no se revierte**. Al terminar, la página se recarga.
@@ -248,6 +255,7 @@ En Optimus no existen las actividades COMIDA/MANTO/… → `wo_number=0, tk_id=0
 
 ### Actual [C]
 
+- (v20.27, D-14) Solo para marcajes productivos: con OP 12345, 409 `TIPO_CIERRE_NO_PERMITIDO`, así que ya no hay relevo de improductivos.
 1. **No publica MQTT**: el ESP sigue contando.
 2. INSERT `estado='MT'`.
 3. **Borra `datossensados` de numOp+actividad+mac** y borra `marcajeactivo`.

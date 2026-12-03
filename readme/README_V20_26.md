@@ -71,3 +71,9 @@ Ejemplo (misma máquina): MT 500 → MT 1 200 → MD 1 800 → MT 400 → FINAL 
 
 - Revisión independiente (fase 4c-1).
 - Iteración 2 (fila `F`), cuando se responda P-31.
+
+### Nota posterior (2026-12-03, fase 4c-1 y v20.27.0)
+
+- **Collation, corregido**: lo dicho en «Cómo se validó» sobre MySQL era una suposición. Dato validado en producción [C]: `actividad`, `estado` y `recurso` de `resumenmarcajes` usan `utf8mb3_general_ci` **PAD SPACE**: no distinguen mayúsculas ni espacios finales, y no hay variantes de escritura. `numOp` es `int`.
+- La iteración 1 se revisó (fase 4c-1: APTA CON MENORES) y se validó en MySQL: los 6 casos y la consulta literal dan lo esperado. EXPLAIN: la subconsulta se ejecuta una vez y recorre ~9 762 filas (coste ~1 000).
+- La fila `F` y la versión visible en pantalla se resolvieron en `README_V20_27.md`.
