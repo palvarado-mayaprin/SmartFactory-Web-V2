@@ -140,6 +140,44 @@ def test_f_improductiva_solo_su_evento(planta):
     assert planta.filas_f(num_op="12345", actividad="COMIDA") == [10, 4, 8]  # 8 = 5 + 3
 
 
+# N-1 (4c-2): ramas de robustez de la frontera del evento improductivo (_construir_query_agregado_final).
+# Con D-14 solo importan con filas históricas o si falló el INSERT de la F anterior (R-01).
+IMP = {"num_op": "12345", "actividad": "COMIDA"}
+
+
+def test_f_improductiva_sin_f_anterior_la_corta_otra_actividad(planta):
+    """Evento anterior sin su F (INSERT fallido): la fila de otra actividad en la máquina es la frontera."""
+    planta.fila("12345", REC, "COMIDA", 10, None)                      # FINAL anterior, sin F
+    planta.cerrar("FINAL", 7000, num_op="51000", actividad="D-TIR-L")  # otra actividad en la máquina
+    assert planta.cerrar("FINAL", 8, **IMP) == 8
+    assert planta.filas_f(**IMP) == [8]                                # no 18
+
+
+def test_f_de_otra_actividad_no_es_frontera_del_evento(planta):
+    """Una 'F' de otra clave en la máquina no corta el evento improductivo (solo sus filas de operario)."""
+    planta.cerrar("FINAL", 10, **IMP)                                  # evento 1 (con su F)
+    planta.fila("12345", REC, "COMIDA", 5, "MT")                       # MT histórico del evento 2
+    planta.fila("51000", REC, "D-TIR-L", 999, "F")                     # F suelta de otra clave
+    assert planta.cerrar("FINAL", 8, **IMP) == 3
+    assert planta.filas_f(**IMP) == [10, 8]                            # 8 = 5 + 3, no 3
+
+
+def test_f_improductiva_ignora_el_mismo_motivo_en_otra_maquina(planta):
+    """La frontera del evento solo mira la máquina del cierre: el mismo motivo en otra máquina no corta."""
+    planta.fila("12345", REC, "COMIDA", 5, "MT")                       # MT histórico en PEG CAJ2
+    planta.cerrar("FINAL", 50, recurso="PEG CAJ3", **IMP)              # mismo motivo en otra máquina
+    assert planta.cerrar("FINAL", 8, **IMP) == 3
+    assert planta.filas_f(**IMP) == [8]                                # 5 + 3; la F de PEG CAJ3 no entra
+    assert planta.filas_f(recurso="PEG CAJ3", **IMP) == [50]
+
+
+def test_md_historico_de_improductivo_es_frontera_del_evento(planta):
+    """Un MD histórico del motivo en la máquina (antes de D-14) cierra el evento anterior."""
+    planta.fila("12345", REC, "COMIDA", 7, "MD")
+    assert planta.cerrar("FINAL", 8, **IMP) == 8
+    assert planta.filas_f(**IMP) == [8]                                # no 15
+
+
 @pytest.mark.parametrize("tipo", ["MD", "MT"])
 def test_improductivo_solo_final_sin_efectos(bd, escritura_habilitada, cliente, tipo):
     """D-14: MD o MT de un improductivo se rechaza antes de leer, publicar o escribir; la API responde 409."""
