@@ -61,6 +61,7 @@ Matriz completa de lo que puedes hacer solo y lo que requiere autorización: `do
 | `12-procedimiento-desarrollo` | **Procedimiento y estrategia** |
 | `13-entorno-desarrollo-bd` | Aislamiento de MySQL: propuesta |
 | `14-resolucion-ot` | Resolución de OT y tarea (PRODIGOS): diseño |
+| `15-adr-cantidadreal` | ADR aprobado (sin implementar): corrección de `cantidadreal` y `F` (D-4…D-13) |
 
 Etiquetas: **[C]** confirmado · **[I]** inferido · **[?]** no verificable. No conviertas hipótesis en hechos ni recomendaciones en reglas de negocio.
 

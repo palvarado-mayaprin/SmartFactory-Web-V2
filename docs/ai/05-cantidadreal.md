@@ -5,6 +5,8 @@
 > Revisado contra el código de `c177758` (v20.25.1) el 2026-12-02 (fase 1 de "cantidades negativas"). Líneas = `services/cierres_service.py` salvo que se indique otro archivo. En `smartfactory` no hay triggers ni procedimientos almacenados (confirmado por el usuario): **solo este código escribe `cantidadreal` de forma automática**. Además, el usuario **corrige filas de `resumenmarcajes` a mano** cuando lo considera necesario (respuesta a P-02/P-11, 2026-12-03) [C]; esas correcciones entran en cálculos posteriores (§9.3).
 >
 > Ampliado el 2026-12-03 con el análisis del log y los resultados SQL (fases 2 y 3): causa raíz en **§9**; informe en `auditoria/2026-12-03-cantidades-negativas.md`.
+>
+> **Solución aprobada (fase 4a, salvo P-31; no implementada)**: `15-adr-cantidadreal.md`. Este documento describe el comportamiento **actual** hasta que se implemente.
 
 ## 0. Mapa de lectores y escritores [C]
 
