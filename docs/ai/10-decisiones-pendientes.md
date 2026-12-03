@@ -7,7 +7,7 @@
 | ID | Pregunta | Por qué importa | Cómo verificarlo (solo lectura) | Estado |
 |---|---|---|---|---|
 | P-01 | **Firmware ESP**: ¿se reinicia `cantpliegos` al recibir un inicio en `{mac}-OP`? ¿También si es la misma OP y actividad (relevo MT)? ¿Qué significan `100`, `0,1`, `0,0` y las fechas del payload? | Determina si los relevos MT y los MD calculan bien (N3, N4) y si es seguro cambiar los payloads | Especificación o código del firmware; prueba controlada en una máquina de pruebas | Abierta |
-| P-02 | **Despliegue**: ¿cuántas instancias del backend están activas a la vez y dónde? ¿Alguna PC sigue con PyQt? ¿Qué origina las filas duplicadas en `datossensados`? | La hipótesis multi-backend [I] explica los duplicados y el estado desincronizado, **pero no está confirmada** | Inventario de PCs; procesos activos; conexiones al broker (lista de clientes) | Abierta |
+| P-02 | **Despliegue**: ¿cuántas instancias del backend están activas a la vez y dónde? ¿Alguna PC sigue con PyQt? ¿Qué origina las filas duplicadas en `datossensados`? | La hipótesis multi-backend [I] explica los duplicados y el estado desincronizado, **pero no está confirmada** | Inventario de PCs; procesos activos; conexiones al broker (lista de clientes) | **Respondida en parte (2026-12-03, usuario)**: no hay otro escritor automático de `resumenmarcajes`. Las filas modificadas o con `tiempofinal < tiempoinicio` son correcciones manuales del usuario (P-11). Siguen abiertos el número de instancias y el origen de los duplicados de `datossensados` |
 | P-03 | **Esquema**: DDL real (`SHOW CREATE TABLE`) de `marcajeactivo`, `mensajes_mqtt`, `datossensados`, `resumenmarcajes`, `macdirectorio`, `superusuarios`. ¿Hay claves UNIQUE? | Define si las carreras R-06 pueden duplicar y si `INSERT IGNORE` en `mensajes_mqtt` deduplica | Consulta de solo lectura **autorizada** por un responsable | Abierta. **Parcial (2026-11-24)**: `marcajeactivo` sin UNIQUE de negocio (solo PK `idRelacion`); `resumenmarcajes.wo_number`/`tk_id` son `int NULL` (`14-resolucion-ot.md` §2.4) |
 | P-04 | **Regla correcta de `cantidadreal`**: ¿la resta de MT debe acotarse a la misma sesión, recurso o MAC? ¿El agregado `F` debe excluir los `F` previos? ¿Se permiten negativos? | Corrige R-02 y R-13 | Decisión de negocio, con datos históricos de comparación | Abierta |
 | P-05 | ¿**Quién consume** `resumenmarcajes` (filas `F`, columna `enviado`)? ¿Se exporta a Optimus? | Impacto de cualquier cambio en el cierre | Revisar procesos y ETL del ERP | Abierta |
@@ -16,7 +16,7 @@
 | P-08 | ¿Es intencional poder elegir **cualquier recurso** y no solo los de la OT? | R-10 (regresión respecto a PyQt) | Preguntar a planta y a quien desarrolló la v2 | Abierta |
 | P-09 | El cambio `OR recursoalternativo` (`services/marcajes_service.py:32`): ¿está desplegado? ¿Qué significa "recurso alternativo"? ¿Existe la columna `macdirectorio.recursoalternativo` en cada BD? ¿Puede un valor coincidir con `recurso` de una fila y `recursoalternativo` de otra (`LIMIT 1` sin `ORDER BY`)? | Sin la columna, toda apertura se bloquea ("No existe sensor/MAC"); con duplicados, la MAC no es determinista | Autor del cambio; `SHOW COLUMNS FROM smartfactory.macdirectorio` | Abierta. "¿Debe commitearse?" **resuelto** (2026-11-15): sí, en un commit propio. **No modificar** |
 | P-10 | ¿El umbral **48** del conglomerado es un límite físico? | 5.167 alertas: ¿ruido o problema real? | Planta e ingeniería del sensor | Abierta |
-| P-11 | ¿Hay un **procedimiento manual** para corregir cierres incompletos o negativos? ¿Hay registro de incidencias? | Recuperación ante R-01 | Responsables de operación | Abierta |
+| P-11 | ¿Hay un **procedimiento manual** para corregir cierres incompletos o negativos? ¿Hay registro de incidencias? | Recuperación ante R-01 | Responsables de operación | **Respondida (2026-12-03, usuario)**: *"Yo corrijo la tabla `resumenmarcajes` a mano cuando es necesario."* No hay registro de las correcciones (quién, cuándo, valor anterior) [I: no consta]. Efecto en ΣMT: R-35. El criterio, en P-22 |
 | P-12 | ¿El repositorio de GitHub es **privado**? ¿Se rotarán las credenciales? | R-14 | Propietario del repo | Abierta |
 | P-13 | **BD de desarrollo**: ¿dónde vivirá la instancia MySQL aislada (local, Docker, servidor de pruebas)? ¿Quién autoriza obtener el DDL (P-03) y ejecutar la implementación M-15? | Hace falta para probar SQL real y escrituras sin tocar producción | Decisión de infraestructura | Abierta |
 | P-14 | **Observaciones E1–E6 de la Fase 4** (validación independiente). El usuario las aportó el 2026-11-13 | Completan la documentación de errores de BD, MQTT, identificación y UI | Contraste estático con el código (§3.3) | **Cerrada (2026-11-13)**: las 6 verificadas contra el código y documentadas (§3.3) |
@@ -26,6 +26,12 @@
 | P-18 | **Migración de `marcajeactivo`** (`14-resolucion-ot.md` §2.4): ¿quién la aplica y en qué BD? Debe estar en **cada** BD a la que apunte un backend antes de desplegar | Sin las columnas, toda apertura fallaría | `SHOW COLUMNS FROM smartfactory.marcajeactivo` tras aplicarla | **Cerrada (2026-11-24, usuario)**: solo en `smartfactory`. Script `migraciones/2026-11-24_marcajeactivo_resolucion_ot.sql` **ejecutado** por el usuario el 2026-11-24 (verificación: 4 columnas, todas `NULL`) |
 | P-19 | **`wo_number`/`tk_id` en `resumenmarcajes`**: con `SIN_TAREA`, ¿`0`/`0` como hoy o `NULL`? Hoy, si la actividad no está, se guarda una OT cualquiera del centro de costo con `tk_id = 0`; ¿algún consumidor (P-05) depende de eso? Marcajes abiertos antes del despliegue: se propone el respaldo `_obtener_wo_tk` | Reportes y exportación a Optimus | Responsables de reportes y ERP | **Cerrada (2026-11-24, usuario)**: `SIN_TAREA` → `0`/`0` en `resumenmarcajes`. Marcajes abiertos antes del despliegue: respaldo `_obtener_wo_tk` |
 | P-20 | **Rango de OP 10 000–1 000 000**: ¿se elimina al pasar a la elegibilidad por `job200`? | La especificación de PRODIGOS no lo aplica | Usuario | **Resuelta (2026-11-24, usuario): se elimina.** La OP solo debe ser numérica, existir en `job200` y ser elegible (`services/resolucion_ot_service.py::leer_op`) |
+| P-21 | **Pliegos contados durante un improductivo** (fase 3). El usuario: *"La máquina sí puede seguir contando pliegos durante un improductivo, pero es un comportamiento no esperado; idealmente no deberían pasar pliegos."* ¿Qué debe hacer el sistema con esos pliegos? Por ejemplo: guardar siempre 0 en el improductivo, guardarlos sin restarlos a nadie, atribuirlos a la OP anterior o avisar. ¿Debe el ESP dejar de contar? | Decide R-S2 y qué hacer con las filas 4772, 6466 y 8103 (100 % de los negativos improductivos) | Decisión de negocio | Abierta |
+| P-22 | **Criterio de las correcciones manuales**: los improductivos se corrigen a 0 (164 casos). En productivos, 10 de 20 se aproximan a "última lectura − MT del ciclo", 3 son el mismo valor sin el signo y 7 siguen otro criterio. ¿Qué regla se aplica? ¿Se corrige también la fila `F`? | Define la referencia para verificar la solución (R-S7) y R-S3 | Usuario | Abierta |
+| P-23 | ¿Las filas MT **8103** (`12345·MANTO`, 124 915, `fin < inicio`), **2136** y **2866** (productivas, `fin < inicio`) se crearon o editaron a mano? ¿Deben seguir restando? | 8103 explica 18 negativos (Σ −2 245 644) | Usuario | Abierta |
+| P-24 | **Definición de ciclo**: ¿un MD cierra el ciclo (el contador vuelve a 0 al reabrir)? ¿Y un FINAL? ¿Puede retomarse una OP+actividad meses después (n=172: MT de enero restado en noviembre)? | Base de R-S1. Hoy no existe la noción de sesión (`05` §7) | Usuario, con P-01 | Abierta |
+| P-25 | ¿Las **61 filas negativas** de hoy (23 del log, 38 anteriores) se corrigen a mano o se conservan para comparar con la solución? | Compatibilidad histórica (R-S6) y verificación (R-S7) | Usuario | Abierta |
+| P-26 | ¿Se exportaron al ERP filas `F` con negativos incluidos o sin recalcular tras una corrección (F 7329, 8115, 10115)? | R-36; impacto de cualquier cambio en `F` (P-05, P-16) | Revisar el consumidor de `F` | Abierta |
 
 ## 2. Recomendaciones técnicas (NO aprobadas; requieren autorización explícita)
 
@@ -42,7 +48,7 @@ Están ordenadas por relación entre beneficio y riesgo. **Ninguna debe implemen
 | M-07 | Credenciales a variables de entorno y rotarlas | R-14 | P-12 | No |
 | M-08 | Consultas parametrizadas | R-15 | M-01 | No |
 | M-09 | UNIQUE en `datossensados.idmensaje` (migración) | R-08 | P-02, P-03 | Indirecto |
-| M-10 | Acotar la resta de MT y corregir el agregado `F` | R-02, R-13 | **P-01, P-04, P-05** | **Sí** |
+| M-10 | Acotar la resta de MT y corregir el agregado `F`. Requisitos de la fase 3 en `05-cantidadreal.md` §9.6 (R-S1…R-S8); la opción se elige en el ADR de la fase 4 | R-02, R-12, R-13, R-35, R-36 | **P-01, P-04, P-05**, P-21, P-22, P-24 | **Sí** |
 | M-11 | Filtrar recursos por OT | R-10 | **P-08** | **Sí** |
 | M-12 | Autenticación y autorización en el servidor | R-05 | Diseño | Flujo de UI |
 | M-13 | Persistir el relevo MT en el servidor | R-22 | P-01 | Flujo |
@@ -128,6 +134,20 @@ Base `c177758` (v20.25.1). Solo lectura estática; sin BD, MQTT ni `logs/`. Deta
 | DC8 | Comentario `cierres_service.py:815-816` "evita cerrar… mientras el ESP sigue enviando datos" | En MT no se publica paro y el DELETE (918) borra `datossensados` con el ESP enviando | Documentado en `05` §1.3; sin cambio de código |
 
 Sin discrepancias en los "hechos que no se deben olvidar" de `CLAUDE.md`: siguen siendo ciertos (`CLAUDE.md` no se modifica).
+
+### 3.6 Fase 3 de "cantidades negativas" (2026-12-03): documentación desmentida por los datos
+
+Fuentes: log local (234 entradas) y resultados SQL de solo lectura (`a`, `b`, `d`, `e`, `f`). Detalle en `05-cantidadreal.md` §9.
+
+| # | Documento | Decía | Datos | Resolución |
+|---|---|---|---|---|
+| DC9 | `05` N1, `09` R-02 | "Único evento del log (2026-10-12)" | 234 entradas, 2026-09-09 → 2026-12-02 | Corregido |
+| DC10 | `05` §2.3 | "Desde v20.19 no se ha registrado ningún negativo productivo" | 49 productivos (Σ −5 624 588) | Corregido; la conclusión sobre el relevo se mantiene como [I] con otra base (§9.2) |
+| DC11 | `05` §5 | El log solo registra la fila que se calcula (implícito) | 18 MT negativos guardados que se restan después sin nueva alerta; 9 corregidos más tarde | Añadido a §5 |
+| DC12 | `05` cabecera | "Solo este código escribe `cantidadreal`" | Además hay correcciones manuales (P-11) | Matizado: solo este código escribe **de forma automática** |
+| DC13 | `05` N4 | Posible reinicio del firmware en el relevo | 0 casos confirmados; 11 de 12 N3/N4 son N3 | Corregido en N3/N4 |
+
+Sin efecto en los "hechos que no se deben olvidar" de `CLAUDE.md`: siguen siendo ciertos.
 
 ## 4. Decisiones aprobadas
 

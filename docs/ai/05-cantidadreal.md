@@ -2,7 +2,9 @@
 
 > Zona de **máximo riesgo**. Cualquier cambio altera la producción que se reporta y, probablemente, lo que se exporta al ERP (P-05). **No cambies la fórmula sin una decisión aprobada** (P-04).
 >
-> Revisado contra el código de `c177758` (v20.25.1) el 2026-12-02 (fase 1 de "cantidades negativas"). Líneas = `services/cierres_service.py` salvo que se indique otro archivo. En `smartfactory` no hay triggers ni procedimientos almacenados (confirmado por el usuario): **solo este código escribe `cantidadreal`**.
+> Revisado contra el código de `c177758` (v20.25.1) el 2026-12-02 (fase 1 de "cantidades negativas"). Líneas = `services/cierres_service.py` salvo que se indique otro archivo. En `smartfactory` no hay triggers ni procedimientos almacenados (confirmado por el usuario): **solo este código escribe `cantidadreal` de forma automática**. Además, el usuario **corrige filas de `resumenmarcajes` a mano** cuando lo considera necesario (respuesta a P-02/P-11, 2026-12-03) [C]; esas correcciones entran en cálculos posteriores (§9.3).
+>
+> Ampliado el 2026-12-03 con el análisis del log y los resultados SQL (fases 2 y 3): causa raíz en **§9**; informe en `auditoria/2026-12-03-cantidades-negativas.md`.
 
 ## 0. Mapa de lectores y escritores [C]
 
@@ -154,8 +156,8 @@ Diferencias visibles: 5.º campo `100`/`0`, último campo `1`/`0`, y corchetes s
 |---|---|---|
 | `cantpliegos` es un **contador acumulado** de la sesión del ESP | I | Se toma "la última lectura" como total; `_calcular_unidades_conglomerado` (`mqtt_persistencia_simulada_service.py:157-187`) resta lecturas consecutivas |
 | En un MT el contador **no** se reinicia (el ESP no se detiene) | I | No se publica paro en MT; por eso se restan los MT anteriores |
-| Tras FINAL o MD y un nuevo inicio, el contador **se reinicia** | I | Los MD no se restan; 1.382 alertas de tipo `RESET` en `logs/mqtt_conglomerado_alertas.log` |
-| Al **reenviar el inicio con la misma OP y actividad** (relevo MT), el contador se mantiene | **?** | Firmware fuera del repo (P-01). Desde la v20.19 (2026-09-07) no se ha registrado ningún negativo productivo, lo que apunta a que **no** se reinicia o a que el caso es raro [I] |
+| Tras FINAL o MD y un nuevo inicio, el contador **se reinicia** | I | Los MD no se restan; 1.382 alertas de tipo `RESET` en `logs/mqtt_conglomerado_alertas.log`. Fase 3: los 31 N3 muestran un reinicio a ~0 al reabrir tras un hueco, y en 24 casos con secuencia completa (`d.csv`) hubo un MD/FINAL antes (§9.2) |
+| Al **reenviar el inicio con la misma OP y actividad** (relevo MT), el contador se mantiene | **I** | Firmware fuera del repo (P-01). *Corregido en la fase 3*: la frase anterior ("desde la v20.19 no se ha registrado ningún negativo productivo") era falsa: el log tiene **49 negativos productivos** (Σ −5 624 588, el mayor −739 122). Pero en **11 de 12** casos que la fase 2 dejó como N3/N4 hubo un MD/FINAL entre los MT restados y el cierre (`resultados_sql/d.csv`), y en n=58 y n=227 el tramo del relevo continúa el acumulado del MT anterior: los datos apuntan a que el relevo **no** reinicia y a que el reinicio ocurre al reabrir tras un MD/FINAL (§9.2). Es inferencia sobre los datos, no confirmación del firmware |
 | Si tras un MD y una nueva apertura el contador **no** se reiniciara, la nueva fila sumaría también lo producido antes del MD | ? | Consecuencia de la fórmula (los MD no se restan): **sobrevaloración**, no negativo |
 | El ESP envía `-DATOS` de forma periódica aunque no produzca (p. ej. en un improductivo) | ? | Frecuencia y condiciones de envío dependen del firmware. Si no envía, el cierre ve "sin datos" (N5, N13) |
 | El reloj del ESP es correcto y monótono | ? | `fechatiempo` sale del payload; el orden "última fila" depende de él (N15) |
@@ -186,10 +188,10 @@ Valores inventados. Aritmética según el código [C]; comportamiento del contad
 
 | # | Escenario | Resultado | Nivel | Evidencia |
 |---|---|---|---|---|
-| N1 | Filas MT de **otro recurso, usuario o fecha** con el mismo numOp+actividad | Se restan → negativo o infravalorado | **C** | Único evento del log (2026-10-12 16:12, FINAL `12345/COMIDA`, recurso PEG CAJ2): restó un MT de `12345/COMIDA` del **2026-08-21** en otro recurso y con otro usuario → `0 − 1 = −1` |
-| N2 | Los improductivos comparten OP 12345 y motivo → **contaminación en toda la planta** | Negativos recurrentes | C | Igual que N1 |
-| N3 | MT → MD → reapertura de la misma OP y actividad: los MT anteriores siguen restando sobre un contador nuevo | Negativo o infravalorado | C (fórmula) / ? (contador) | — |
-| N4 | MT → relevo: se reenvía el inicio; si el firmware reinicia el contador → (nuevo − MT) | Negativo o infravalorado | ? | P-01 |
+| N1 | Filas MT de **otro recurso, usuario o fecha** con el mismo numOp+actividad | Se restan → negativo o infravalorado | **C** | *Corregido en la fase 3*: no es un "único evento". El log tiene **234 entradas** (2026-09-09 → 2026-12-02). Hay MT de otro recurso en 152 improductivos, pero N1 no es el escenario dominante en ningún caso (§9) |
+| N2 | Los improductivos comparten OP 12345 y motivo → **contaminación en toda la planta** | Negativos recurrentes | C | **183 casos** dominantes (Σ −3 880 592). Los 185 negativos improductivos salen de **3 filas MT**: 4772, 6466 y 8103 (§9.1, CR-2) |
+| N3 | MT → MD → reapertura de la misma OP y actividad: los MT anteriores siguen restando sobre un contador nuevo | Negativo o infravalorado | C (fórmula; datos: `d.csv`) / I (contador) | **31 + 11** casos (los 11 venían de N3/N4). MD/FINAL entre los MT y el cierre confirmado en 24 casos con `d.csv` (§9.2, CR-1) |
+| N4 | MT → relevo: se reenvía el inicio; si el firmware reinicia el contador → (nuevo − MT) | Negativo o infravalorado | ? | P-01. **Ningún caso** confirmado en la fase 3: de los 12 N3/N4, 11 son N3 y el otro (n=172) resta un MT de hace 10 meses (§9.2) |
 | N5 | Sin filas DATOS (inicio no publicado, ESP apagado o desconectado, MQTT caído) **o error de MySQL en esa lectura** (E1) | 0, tiempos = ahora, duración 0; con MT previos → negativo | C | — |
 | N5b | Error de MySQL en la suma de MT (E1) | Se toma 0 → cantidad sobrevalorada | C (mecanismo) | — |
 | N6 | El ESP envía una numOp o actividad distinta de la del marcaje (solo se avisa en memoria, `marcajes_estado_service.py:173-181`) | Cantidad 0 y filas huérfanas que el DELETE no borra | C (mecanismo) | — |
@@ -200,15 +202,15 @@ Valores inventados. Aritmética según el código [C]; comportamiento del contad
 | N11 | Reintento tras un cierre parcial (DELETE de `marcajeactivo` fallido) | Segunda fila `0 − MT`, tiempos = ahora | C | — |
 | N12 | El ESP se reinicia en mitad de la sesión | Infravalorado; con MT previos → negativo | ? / C (no se detecta) | — |
 | N13 | **Relevo sin `-DATOS` nuevos**: el MT borra `datossensados` (918) y el operario del relevo cierra antes de que llegue una lectura, o el ESP deja de enviar | `0 − ΣMT` → negativo (E-D) | C (mecanismo) / ? (frecuencia de envío del ESP) | R-02; caso particular de N5 |
-| N14 | **MAC distinta entre el MT y el cierre siguiente**: el relevo y el retorno tras improductivo vuelven a resolver la MAC (`LIMIT 1` sin `ORDER BY`, `OR recursoalternativo`) | Lee el contador de otra MAC (o ninguno) y resta los MT del ciclo → negativo o erróneo | C (mecanismo) / ? (si hay filas ambiguas en `macdirectorio`) | §1.2; P-09 |
+| N14 | **MAC distinta entre el MT y el cierre siguiente**: el relevo y el retorno tras improductivo vuelven a resolver la MAC (`LIMIT 1` sin `ORDER BY`, `OR recursoalternativo`) | Lee el contador de otra MAC (o ninguno) y resta los MT del ciclo → negativo o erróneo | C (mecanismo) / ? (si hay filas ambiguas en `macdirectorio`) | §1.2; P-09. **No verificado** en la fase 3: las consultas por MAC sobre `mensajes_mqtt` se cancelaron por el volumen de la tabla. En el log, TRO PLA EC y PEG CAJ5 aparecen con 2 MAC, pero solo en improductivos de −1; no domina en ningún caso |
 | N15 | **Reloj del ESP** desfasado o reiniciado, o dos lecturas en el mismo segundo: la "última" fila por `fechatiempo` no es la más reciente | Se toma un `cantpliegos` antiguo (menor) → infravalorado o negativo | C (mecanismo) / ? (firmware) | §1, §2.3 |
-| N16 | **Fila `F` negativa** sin entrada en el log: el agregado suma filas negativas anteriores (de este u otro ciclo, o anteriores a v20.20) y no se comprueba | `F` < 0 aunque la fila del operario sea ≥ 0 | C | R-13; §5 |
+| N16 | **Fila `F` negativa** sin entrada en el log: el agregado suma filas negativas anteriores (de este u otro ciclo, o anteriores a v20.20) y no se comprueba | `F` < 0 aunque la fila del operario sea ≥ 0 | C | R-13; §5. Hoy solo hay **1** fila `F` negativa (2025-10, anterior al log). Lo frecuente es otra cosa: una `F` positiva pero **infravalorada**, porque incluye el negativo del operario y no se recalcula al corregirlo (§9.4, R-36) |
 | N17 | **Misma OP y actividad en otra OT** (`ELEGIDA`, v20.25): los MT de la OT A se restan en el cierre de la OT B | Negativo o infravalorado | C (mecanismo) / I (frecuencia) | R-34 |
 | N18 | **Fallo parcial no transaccional**: el INSERT de la fila del operario se hace, pero el DELETE de `marcajeactivo` no (con o sin el de `datossensados`), y se vuelve a cerrar | El reintento pasa la comprobación de existencia y recalcula: sin lecturas → `0 − ΣMT`; si el primer intento fue un MT, ese MT **se resta de su propio reintento**. (Si falla el INSERT, v20.24 aborta sin borrar y el reintento recalcula igual: no da negativo por sí mismo, R-33) | C | R-01, R-33; amplía N11 |
 | N19 | Doble cierre (N10) visto desde el log: el segundo cálculo ve `datossensados` ya borrado y, si el primero fue MT, su MT ya sumado | Entrada en el log aunque el segundo cierre termine en `NO_ENCONTRADO` (no se guarda) | C | §5; la UI evita el doble clic desde v20.24, el servidor no |
 | N20 | Lecturas con `numOp`/`actividad` del ESP distintas de las del marcaje (N6) cuando la del marcaje no tiene filas | `0 − ΣMT` → negativo con MT previos | C (mecanismo) | N6 |
 
-Relación con riesgos: R-02 (N1-N4, N13, N14), R-12 (N2), R-13 (N8, N16), R-34 (N17), R-01/R-33 (N11, N18), R-03 (N5, N5b), R-04 (N7: paro "publicado" con el ESP sin parar), R-08 (N9), R-16/P-01 (N4, N12, N15). Este documento **no** propone soluciones (fase 4).
+Relación con riesgos: R-02 (N1-N4, N13, N14), R-12 (N2), R-13 (N8, N16), R-35 (correcciones manuales que realimentan ΣMT), R-36 (`F` no recalculada), R-34 (N17), R-01/R-33 (N11, N18), R-03 (N5, N5b), R-04 (N7: paro "publicado" con el ESP sin parar), R-08 (N9), R-16/P-01 (N4, N12, N15). Este documento **no** propone soluciones (fase 4).
 
 ## 5. Diagnóstico de negativos: `logs/cantidadreal_negativos.log` (v20.20) [C]
 
@@ -218,6 +220,8 @@ Guía para leer el log en la fase 2. Este documento **no** reproduce su contenid
 - Una entrada **no prueba** que se guardara una fila negativa: el cierre pudo terminar en `PROTEGIDO_*`, `NO_ENCONTRADO`, `MQTT_NO_PUBLICADO`, `INSERT_RESUMEN_FALLIDO` o venir de `POST /simular-cierre`. Hay que buscar la fila en `resumenmarcajes` (§5.2).
 - Un **segundo cierre** del mismo marcaje (doble envío, reintento) se calcula después de que el primero borrara `datossensados` y, si el primero fue MT, con su MT ya sumado → suele dar `0 − ΣMT` < 0 y deja entrada aunque luego acabe en `NO_ENCONTRADO`.
 - **No** generan entrada: una fila `F` negativa (el agregado no se comprueba, N16); un cierre que falla antes (validación, `ERROR_BD_OT`, excepción de Optimus); el caso `float()` fallido (548-549); filas anteriores a v20.20.
+- **Solo se registra la fila que se calcula** [C, fase 3]. Un **MT negativo guardado** entra después en ΣMT de todos los cierres de su numOp+actividad **sin nueva alerta sobre su origen**: los 18 MT negativos del log se guardaron; 7 aparecen restándose en 11 entradas posteriores, y 3 siguen negativos hoy (ids 9998, 10101, 10166). Un MT negativo **reduce** ΣMT y "compensa" los cierres siguientes. Si luego se **corrige a mano** a un valor ≥ 0, ΣMT sube y los cierres siguientes salen **más negativos** (§9.3). El log no registra las correcciones manuales; solo se ven al comparar las fotos de `mt_anteriores` de entradas sucesivas.
+- Resultado de la fase 3 (`resultados_sql/a.csv`): de las 234 entradas, **226 se guardaron** y 8 no (5 dobles cierres N19, 2 N13, 1 N2). De las 226, **203 están corregidas a mano** y **23 siguen negativas** (n=212-234, Σ −1 408 065).
 - Además se emite `logger.error("ANOMALIA: cantidadreal negativa …")` (571-582) al logger estándar; su destino depende de la configuración de logging de uvicorn [?].
 - El fallo del diagnóstico o del archivo nunca interrumpe el cierre (try/except en 569-605 y 121-130).
 
@@ -281,3 +285,96 @@ Detalle en `10-decisiones-pendientes.md`:
 - Resolver P-01 y P-04 antes de tocar nada.
 - Añadir pruebas de caracterización (`11-pruebas.md`) que fijen el comportamiento actual de N1-N11.
 - Considerar un identificador de sesión del marcaje.
+
+## 9. Causa raíz (fase 3, 2026-12-03)
+
+Fuentes: copia local del log (234 entradas, 2026-09-09 → 2026-12-02; fase 2) y consultas SQL de solo lectura que ejecutó el usuario: `a` (¿se guardó cada entrada?), `b` (negativos de hoy), `d` (secuencia de resúmenes de 11 OP+actividad), `e` (MT anómalos) y `f`. Las consultas `c`/`c2` (MAC y reinicios en `mensajes_mqtt`) **se cancelaron** por el volumen de la tabla: **la MAC por mensaje no se ha verificado** (N14 queda [?]). Cifras reproducibles con los scripts de `.trabajo-ia/cantidades-negativas/` (carpeta fuera de Git); detalle en `auditoria/2026-12-03-cantidades-negativas.md`. Este apartado **no** propone soluciones: fija causas y requisitos (§9.6) para el ADR de la fase 4.
+
+Total: **234 casos, Σ −9 505 182**. Cada caso se asigna a **un** escenario dominante (fase 2). Las causas de datos u operación (CR-4, CR-5) son **concausas**: se solapan con las de código y no se suman a ellas.
+
+### 9.1 Enunciado
+
+| CR | Tipo | Mecanismo | Escenarios | Casos | Σ | % casos | % Σ | Nivel |
+|---|---|---|---|---|---|---|---|---|
+| **CR-1** | Código | ΣMT **no acotada al ciclo** en productivos: `_construir_query_suma_mt_anterior` (`cierres_service.py:351-358`) suma todos los MT de numOp+actividad y la resta (544-549). Cuando un MD/FINAL cierra el ciclo y la reapertura arranca un contador nuevo, los MT del ciclo anterior se restan de un contador que ya no los contiene | N3 (31), N3/N4 (12: 11 N3 + n=172) | 43 | −5 079 738 | 18,4 % | 53,4 % | C (fórmula y secuencia en `d.csv` para 24 casos) / I (los 18 N3 sin `d.csv`, por el reinicio visible en el log) |
+| **CR-2** | Código | ΣMT por **clave compartida en improductivos**: misma consulta; con OP 12345 + motivo, un MT de cualquier recurso y fecha se resta en todos los cierres posteriores de la planta | N2 | 183 | −3 880 592 | 78,2 % | 40,8 % | C |
+| **CR-3** | Código | **Agregado `F` sin filtro** (`cierres_service.py:870-876`, insert 907-914): suma todas las filas, incluidas las `F` anteriores y los negativos del operario; no se comprueba ni se recalcula | N16, R-13 | 1 fila `F` negativa hoy (anterior al log), 0 en el log | −279 069 | — | — | C |
+| **CR-4** | Datos / operación | **Pliegos contados durante un improductivo**: MT 6466 (`12345·CAMBIO`, 65 498 pliegos en 8 h) y MT 8103 (`12345·MANTO`, 124 915), más MT 4772 (`12345·COMIDA`, 1). Siguen en la tabla y alimentan CR-2 | Concausa de N2 (+2 N19 improductivos) | 185 | −3 880 594 | 79,1 % | 40,8 % | C (filas, `e.csv`) / I (si 8103 es una fila manual, ver CR-5) |
+| **CR-5** | Datos / operación | **Correcciones manuales que realimentan ΣMT**: corregir a ≥ 0 un MT que se guardó negativo sube ΣMT de los cierres posteriores | Concausa de N3/N3-N4 (3) y N2 (5) | 8 | −1 423 870 | 3,4 % | 15,0 % | C (aritmética de las fotos del log) |
+| Menor | Código (mitigado) | **Doble o triple cierre** del mismo marcaje: guarda solo en la UI desde v20.24; ninguno se guardó | N19 | 5 | −19 597 | 2,1 % | 0,2 % | C |
+| Menor | Operación / [?] | **Sin lecturas** en `datossensados` al cerrar (`0 − ΣMT`); ninguno se guardó | N13 | 2 | −357 119 | 0,9 % | 3,8 % | C (efecto) / ? (causa en n=21) |
+| Menor | Código | **Error de MySQL** en la lectura del cálculo (E1, R-03): se usa 0 sin avisar | N5(E1) | 1 | −168 136 | 0,4 % | 1,8 % | C |
+
+Los casos dominantes suman 43 + 183 + 5 + 2 + 1 = **234** y −9 505 182. Además hay **38 filas negativas anteriores al log** (Σ −3 925 635), sin diagnóstico (§9.5).
+
+### 9.2 N3 frente a N4 (`d.csv`)
+
+Para cada entrada productiva cuya OP+actividad está en `d.csv` se comprobó si hubo un MD o un FINAL (fila de operario, no `F`) **después** de alguno de los MT restados y **antes** del cierre negativo. Hay 28 entradas cubiertas:
+
+| Escenario (fase 2) | Resultado | Casos | Σ |
+|---|---|---|---|
+| N3/N4 | Todos los MT restados terminaron antes de un MD/FINAL → **N3** | 9 | −1 222 781 |
+| N3/N4 | Un MT antes de un MD/FINAL y otro dentro del ciclo (n=58, n=59) → **N3**. Su MT del ciclo es el que se **corrigió a mano** (CR-5) | 2 | −201 913 |
+| N3/N4 | n=172 (47250·D-ARR-F): resta un único MT del **2026-01-16** (866) sin ningún MD/FINAL registrado después; el cierre es del 2026-11-15. Ciclo abandonado sin parada [I] (¿relevo perdido? R-22); **no** es un reinicio del firmware dentro del ciclo | 1 | −541 |
+| N3 | MD/FINAL confirmado | 13 de 31 | −1 929 530 |
+| N13, N19 (n=109-111) | También restan MT de antes de un MD/FINAL | 3 | −5 238 |
+
+- **N4 confirmados: 0** [I]. Los 12 N3/N4 se reclasifican: **11 N3 [C]** y 1 N3 de ciclo abandonado [I]. Los otros 18 N3 no tienen secuencia en `d.csv`; siguen como N3 [I] por la firma del log (cola con el acumulado antiguo, hueco y reinicio a ~0).
+- **Prueba de dominancia**: con solo los MT posteriores a la última parada ("ΣMT del ciclo"), **27 de las 28** entradas cubiertas dan ≥ 0. La excepción es n=172.
+- **Valores corregidos a mano** en esas entradas (20 corregidas): en 10 (n=38, 80, 86, 88, 90, 93, 96, 98, 181, 185) se **aproximan** a `original − ΣMT del ciclo`, con diferencias de 102 a 3 202 pliegos. En las otras 10 no: n=55, 56, 58, 59, 108 y 180 son mayores; n=112 es menor (5 381 frente a 146 238); en n=136, 172 y 174 el corregido es el **mismo número sin el signo**. El criterio de corrección es **[?]** (P-22).
+
+### 9.3 Efecto de las correcciones manuales (CR-5) [C]
+
+Se compararon el valor que escribió el código (entradas MT del log) con el que aparece en las fotos de `mt_anteriores` de entradas posteriores y con el valor actual (`d.csv`, `e.csv`, `a.csv`). **9 MT cambiaron después de guardarse**, todos de negativo a ≥ 0: 7312, 7313, 7658, 7784, 7860, 8095, 9355, 9367 y 9393. De los 18 MT negativos del log, **15 están corregidos** hoy (los otros 6 corregidos no aparecen en fotos posteriores) y 3 siguen negativos. Recalculando cada entrada con los valores originales del código:
+
+| Entradas | Corrección previa | Calculado | Sin la corrección |
+|---|---|---|---|
+| n=58 (FINAL 51203·D-TIR-L, 2026-10-12) | 7312: −29 873 → 255 996, **el mismo día**, entre n=55 (05:58) y n=58 (13:07) | −125 519 | **+160 350** |
+| n=59 (MT 51223·D-TIR-L2, 2026-10-12) | 7313: −2 394 → 239 870 | −76 394 | **+165 870** |
+| n=112 (FINAL 51228·D-TIR-L, 2026-10-26) | 7658, 7784, 7860 (Σ −111 955 → 497 186), entre n=98 y n=112 | −597 427 | **+11 714** |
+| n=211, 221, 222, 231, 234 (FINAL `12345·MANTO`, 2026-11-26 → 12-02) | 9355: −124 915 → 0, entre n=178 (2026-11-16) y n=211 | −124 915 … −124 884 | 0 … +31 |
+
+- **8 negativos (Σ −1 423 870) no habrían existido sin una corrección anterior**: 3 productivos (−799 340) y 5 improductivos (−624 530).
+- Caso MANTO: el MT n=178 (9355) se guardó como −124 915 y **neutralizó** la fila 8103 (ΣMT = 124 915 + 0 − 124 915 = 0). Entre el 16 y el 26 de noviembre no hubo negativos MANTO en el log. Al corregir 9355 a 0, ΣMT volvió a 124 915 y reaparecieron.
+- Las filas MT improductivas **4772, 6466 y 8103 siguen en la tabla** con 1, 65 498 y 124 915. Explican el 100 % de los negativos improductivos: 142, 25 y 18 entradas.
+- **Filas que este código no puede escribir** [C]: el INSERT usa `MIN/MAX(fechatiempo)` (551-552), así que `tiempofinal ≥ tiempoinicio` siempre. Hay MT con `tiempofinal < tiempoinicio`: **8103** (2026-10-26, la contaminante MANTO) y 2136 y 2866 (2026-05/06, productivos, anteriores al log). Son filas creadas o editadas a mano [I]. `usuarioFinalizacion` es `NULL` en todas: **las correcciones no dejan rastro** de quién ni cuándo (R-35).
+- Mecanismo general [I]: la fórmula supone que cada MT guarda la **lectura acumulada** del contador menos los MT anteriores. Una corrección que pone en un MT la producción "real" del tramo rompe esa suposición para los cierres siguientes del mismo ciclo, y también para los de ciclos posteriores (CR-1).
+
+### 9.4 Fila `F` (CR-3) [C]
+
+Recalculadas con `d.csv`:
+- **F 7329** (51203·D-TIR-L) = 474 843 = 64 082 + 137 067 + 143 217 + 255 996 **− 125 519**. Incluye el negativo de n=58. La fila del operario se corrigió después a 162 445, pero la `F` no se recalculó: con el valor corregido serían 762 807.
+- **F 8115** (51228·D-TIR-L) = 2 204 681. Incluye la `F` anterior 7905 (1 004 820), **doble conteo** (R-13), y la fila del operario con −597 427 (n=112, corregida después a 5 381).
+- **F 10115** (51831·D ARR) = 140 409. Incluye la `F` anterior 10094 (626) y el −148 960 de n=227, que sigue negativo.
+- **F 7029** (51146·D-TIR-F2) suma la `F` 6991 (2 702) dos veces.
+
+Una `F` negativa es rara (1 fila hoy). Lo habitual es una **`F` positiva pero falseada**: arrastra los negativos y las `F` anteriores, y las correcciones de las filas de operario no le llegan (R-36). No se sabe si las `F` afectadas se exportaron al ERP (P-05) [?]. `F 7847` no cuadra ni con los valores originales ni con los corregidos (difiere en 91 986 = MT 7552): ¿corrección manual de la `F`? [?].
+
+### 9.5 Negativos fuera del log (`b.csv`)
+
+- Hoy hay **61 filas** con `cantidadreal < 0`, Σ **−5 333 700**.
+- **23** son exactamente las 23 entradas del log que siguen negativas (coinciden mes, estado, tipo y Σ −1 408 065).
+- Las otras **38** (Σ −3 925 635) son **anteriores al log** (`tiempofinal` de 2025-10 a 2026-08): 1 `F`, 15 FINAL, 17 MD y 5 MT. **Todas productivas**: no queda ningún negativo improductivo anterior al log [I: puede que se corrigieran a 0, como los 164 del log].
+- **1 fila `F` negativa** (2025-10, −279 069). Ese mes tiene además un MD y un FINAL con **el mismo valor**; patrón sin explicar [?].
+- Relación con los mecanismos [I]: el perfil (MD/FINAL/MT productivos) es el de CR-1, y 2136 y 2866 (MT de 2026-05/06 con `fin < inicio`) indican correcciones manuales también antes del log (CR-5). Sin diagnóstico no se puede probar.
+
+### 9.6 Requisitos para la solución (entrada del ADR de la fase 4; **no** eligen opción)
+
+| R-S | Requisito | Origen |
+|---|---|---|
+| R-S1 | **Ámbito de los MT restados**: un cierre no debe restar MT de un ciclo ya cerrado por MD/FINAL ni de otro recurso, otra OT o una fecha ajena. Hay que definir "ciclo" con datos que se persistan (hoy no hay id de sesión, §7). La definición debe cubrir el ciclo abandonado sin parada (n=172) | CR-1, CR-2, N17, R-34 |
+| R-S2 | **Improductivos**: un improductivo no debe heredar pliegos de otros improductivos de la planta. La regla para los pliegos contados **durante** un improductivo es una decisión de negocio pendiente (P-21) | CR-2, CR-4 |
+| R-S3 | **Correcciones manuales**: corregir una fila no debe cambiar el resultado de otros cierres sin que se vea. La regla debe decir qué valor manda en un MT corregido y cómo se registra la corrección (quién, cuándo, valor anterior) | CR-5, R-35 |
+| R-S4 | **No ocultar errores** (README_V20_20): nada de truncar a 0 en silencio. Un resultado anómalo (negativo, sin lecturas, error de MySQL) debe seguir siendo visible y distinguible | §7, E1, N13 |
+| R-S5 | **Fila `F` y ERP**: decidir su alcance (P-16) y qué pasa con ella cuando se corrige una fila de operario; valorar el doble conteo de `F` anteriores; saber quién la consume antes de cambiarla (P-05) | CR-3, R-13, R-36 |
+| R-S6 | **Compatibilidad histórica**: el cambio no debe reescribir filas históricas (61 negativas, 203 corregidas). Hay que fijar qué pasa con los ciclos abiertos en el momento del despliegue y con las 3 filas contaminantes (4772, 6466, 8103) | §9.3, §9.5 |
+| R-S7 | **Verificación con datos históricos**: reproducir las 234 entradas del log con la regla nueva y compararlas con el valor actual y con las correcciones manuales. Esperado mínimo: 27 de 28 casos de §9.2 ≥ 0; improductivos según P-21. Las pruebas `caracterizacion` solo cambian con la decisión aprobada | §9.2, `11-pruebas.md` |
+| R-S8 | **No reintroducir** los menores: doble cierre (N19, guarda solo en la UI) y error de MySQL tomado como 0 (E1, R-03) | Menores |
+
+### 9.7 Queda sin verificar [?]
+
+- N14 (MAC distinta): sin MAC por mensaje (consultas `c`/`c2` canceladas). Opcional: repetir `c2` para **un** caso, con índice por `fechatiempo` y una ventana de pocos minutos alrededor del reinicio.
+- Firmware (P-01): el reinicio al reabrir tras MD/FINAL y la continuidad en el relevo son inferencias sobre los datos.
+- n=21 (N13): el ESP enviaba `50921·D-TIR-L2` hasta las 14:09:34 (`f.csv`, 2 592 mensajes, máximo 1 779 676), pero `datossensados` estaba vacío al cerrar a las 14:09:45. No se sabe por qué.
+- Criterio de las correcciones manuales (P-22) y si las filas 8103, 2136 y 2866 son manuales (P-23).
+- Si se exportaron `F` con negativos o desactualizadas (P-05).
