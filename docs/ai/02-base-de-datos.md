@@ -39,7 +39,9 @@
 - **`resumenmarcajes`**:
   - Columnas: `idrelacion int PK AI`, `numOp int (MUL)`, `recurso varchar(50)`, `actividad varchar(50)`, `cantidadcot int`, `cantidadreal int`, `username varchar(50)`, `tiempoinicio datetime`, `tiempofinal datetime`, `duracion bigint`, `estado varchar(2)`, `enviado int`, `totalUsuario int`, `wo_number int`, `tk_id int`, `produccionUnidad varchar(100)`, `usuarioFinalizacion varchar(50)`, `variable01 int`.
   - **`pliegosIncorrectos int DEFAULT NULL`** (v20.24). La creó el usuario en `smartfactory.resumenmarcajes` el 2026-11-14 **[declarado por el usuario; no verificado con `SHOW COLUMNS`]**. Es INT con signo, así que **la BD no impide negativos**: los rechazan la API (422) y el servicio. Significado: pliegos incorrectos o rechazados que declara el operario. Es **independiente** de `totalUsuario` (pliegos buenos declarados) y de `cantidadreal` (sensor). `NULL` = no registrado (filas históricas, clientes antiguos y tiempos improductivos). En la fila `F` = suma de las filas de operario de numOp+actividad (excluye `F`, incluye ciclos anteriores; pendiente P-16).
+  - **`tipoActividad int DEFAULT NULL`** [C, `SHOW CREATE TABLE` de la fase 0, 2026-12-07]. La creó Pablo. **1 = productiva, 2 = improductiva** (`16-adr-tipo-actividad.md`). Hoy **nadie la escribe**: las 10 116 filas tienen `NULL` (2026-12-09). Desde v20.28.0 (prevista) la escribirá el cierre en la fila del operario y en la `F`, según el catálogo `ACTIVIDAD_IMPRODUCTIVA`; el histórico se clasifica con `migraciones/2026-12-09_tipo_actividad_historico.sql` (lo ejecuta Pablo después del despliegue).
   - **Sin claves únicas de negocio.**
+- **`catalogo`** (**prevista, no creada**; `migraciones/2026-12-09_catalogo_tipo_actividad.sql`, `16` C-1): catálogo genérico. `idcatalogo int PK AI`, `tipoCatalogo varchar(50)`, `codigo varchar(50)`, `descripcion varchar(100)`, `orden int NULL`, `activo tinyint(1) DEFAULT 1` (baja lógica, nunca `DELETE`), `fechaAlta`, `fechaModificacion`; `UNIQUE (tipoCatalogo, codigo)`. Único tipo previsto: `ACTIVIDAD_IMPRODUCTIVA` (COMIDA, MANTO, FALLA, CAMBIO). La mantiene TI por SQL (`16` D-9).
 - **`marcajeactivo`, `mensajes_mqtt`, `macdirectorio`, `superusuarios`**: esquema **[?]**. Solo se conocen las columnas que usa el código. Se desconoce si `marcajeactivo` tiene UNIQUE (P-03).
 
 > `numOp` es `int` en BD. El código lo trata como texto (`'12345'`). MySQL lo convierte implícitamente [C]. El valor MQTT `"N/A"` se transforma en `"100"` antes de insertar (`services/mqtt_persistencia_simulada_service.py:88-90`).
@@ -56,6 +58,7 @@
 | `resumenmarcajes` | INSERT fila `SMARTFACTORY`/`F` | `cierres_service::ejecutar_cierre_marcaje_real` (853-860) | Solo FINAL |
 | `resumenmarcajes` | SELECT SUM MT, agregado FINAL, último registro | `_obtener_suma_mt_anterior` (320), `ejecutar_cierre_marcaje_real` (816-822), `obtener_ultimo_resumen_recurso_usuario` (58-102) | Cálculo y flujos posteriores |
 | `resumenmarcajes` | SELECT `SUM(pliegosIncorrectos)` de filas de operario (v20.24) | `_construir_query_suma_pliegos_incorrectos` (49-55), ejecutada en `ejecutar_cierre_marcaje_real` (836-843) | Solo FINAL, para la fila `F` |
+| `catalogo` | SELECT `ACTIVIDAD_IMPRODUCTIVA` activo (**previsto**, `16` §6) | Iteración 1 (v20.28.0): `simular_cierre_marcaje`, antes del MQTT. Iteración 2 (v20.29.0): endpoint de motivos y validación de `/iniciar-improductivo` | Todo cierre; apertura improductiva |
 | `datossensados` | INSERT IGNORE | `mqtt_persistencia_simulada_service::procesar_persistencia_mqtt` (333) | Cada mensaje `-DATOS` con `numOp≠100` |
 | `datossensados` | DELETE (`numOp+actividad+mac`) | `cierres_service::ejecutar_cierre_marcaje_real` (918) | Todo cierre (también MT) |
 | `datossensados` | SELECT (cantidad, tiempos) | `cierres_service::_obtener_datos_cierre_datossensados` (167-216) | Cierre |
@@ -64,7 +67,7 @@
 | `macdirectorio` | SELECT | `marcajes_service::obtener_mac_por_recurso` (22-41), `ordenes_service::obtener_recursos_existentes_improductivo` (63-88), `mqtt_service::_obtener_macs_desde_bd` (72-85) | Apertura, improductivo, arranque MQTT |
 | `superusuarios` | SELECT `*` | `auth_service::validar_usuario_elevado` (16-58). El rol se lee por **posición** `fila[8]` | Login elevado |
 
-Columnas de `resumenmarcajes` que la web **no escribe** [C]: `enviado`, `produccionUnidad`, `usuarioFinalizacion`. Quién las usa: **[?]** (P-05).
+Columnas de `resumenmarcajes` que la web **no escribe** [C]: `enviado`, `produccionUnidad`, `usuarioFinalizacion` y, hasta v20.28.0, `tipoActividad` (`16`). Quién las usa: **[?]** (P-05).
 
 ### Funciones de cada tabla según la documentación histórica [I]
 

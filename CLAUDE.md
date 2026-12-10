@@ -62,6 +62,7 @@ Matriz completa de lo que puedes hacer solo y lo que requiere autorización: `do
 | `13-entorno-desarrollo-bd` | Aislamiento de MySQL: propuesta |
 | `14-resolucion-ot` | Resolución de OT y tarea (PRODIGOS): diseño |
 | `15-adr-cantidadreal` | ADR aprobado: corrección de `cantidadreal` (iteración 1, v20.26) y `F` + improductivos solo FINAL (iteración 2, v20.27) (D-4…D-15) |
+| `16-adr-tipo-actividad` | ADR propuesto: `tipoActividad` por catálogo genérico (D-1…D-9), migraciones y plan v20.28/v20.29 |
 
 Etiquetas: **[C]** confirmado · **[I]** inferido · **[?]** no verificable. No conviertas hipótesis en hechos ni recomendaciones en reglas de negocio.
 
