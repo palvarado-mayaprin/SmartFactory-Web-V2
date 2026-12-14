@@ -1,6 +1,6 @@
-# 05 — Diagramas (auditoría de marcajes, fase A)
+# 05 — Diagramas (auditoría de marcajes)
 
-Base `863e894` · req. §5. Representan el comportamiento **real** documentado en `01`-`04`; los elementos no verificables con el repositorio llevan "no verificable". Las relaciones del diagrama ER son **lógicas**: no hay claves foráneas en `resumenmarcajes` y en el resto no consta ninguna (`03-mapeo-base-datos.md` §3.1).
+Base `863e894` · req. §5. Representan el comportamiento **real** documentado en `01`-`04`; los elementos no verificables con el repositorio llevan "no verificable". Las relaciones del diagrama ER son **lógicas**: ninguna tabla del marcaje tiene claves foráneas (Q-09, `03-mapeo-base-datos.md` §3.1).
 
 ## 1. Arquitectura y comunicación
 
@@ -22,6 +22,7 @@ flowchart LR
     SFD[("MySQL smartfactory")]
     OPD[("MySQL Optimus, solo lectura")]
     LOG["Ficheros logs"]
+    PYQ["App PyQt, cliente MQTT propio (externo, equipo no verificable)"]
 
     NAV -- "HTTP JSON" --> API
     NAV -- "HTTP" --> HUE
@@ -41,6 +42,8 @@ flowchart LR
     MQC --> WSK
     SRV --> LOG
     PER --> LOG
+    BRK -- "DATOS" --> PYQ
+    PYQ -- "INSERT datossensados, mensajes_mqtt y otras" --> SFD
 ```
 
 ## 2. Ciclo de vida de un marcaje (apertura y los tres cierres)
@@ -131,15 +134,16 @@ flowchart TD
 ```mermaid
 erDiagram
     MACDIRECTORIO {
-        string mac
+        string mac PK
         string recurso
         string recursoalternativo
         string descripcion
     }
     MARCAJEACTIVO {
+        int idRelacion PK
         int numOp
         string descrip
-        string cantidad
+        int cantidad
         string recurso
         string actividad
         string username
@@ -160,7 +164,8 @@ erDiagram
         string idmensaje
     }
     MENSAJES_MQTT {
-        string idmensaje
+        string idmensaje PK
+        int idrelacion
         int numOp
         string actividad
         string mac
@@ -222,7 +227,7 @@ erDiagram
     WO_TASK200 ||--o{ MARCAJEACTIVO : "logica, tk_id fijado al abrir"
 ```
 
-Tipos de `marcajeactivo`, `macdirectorio`, `mensajes_mqtt` y Optimus: los que sugiere el código, no un DDL (Q-01…Q-05). Los de `resumenmarcajes` salen de su DDL.
+Tipos de las tablas de `smartfactory`: DDL real (Q-01…Q-06). Los de Optimus: los que sugiere el código, sin DDL.
 
 ## 5. Consolidación
 

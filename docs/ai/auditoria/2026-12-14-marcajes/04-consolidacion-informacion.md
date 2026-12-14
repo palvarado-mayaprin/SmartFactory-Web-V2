@@ -1,4 +1,4 @@
-# 04 — Consolidación de la información (auditoría de marcajes, fase A)
+# 04 — Consolidación de la información (auditoría de marcajes)
 
 Base `863e894` · etiquetas [C]/[I]/[?] · req. §3.4. Reglas vigentes: `docs/ai/15-adr-cantidadreal.md` (D-4…D-15). Este documento describe lo que hace el código; no evalúa si es correcto.
 
@@ -27,7 +27,7 @@ Base `863e894` · etiquetas [C]/[I]/[?] · req. §3.4. Reglas vigentes: `docs/ai
 
 ## 3. Procesos que generan registros consolidados [C]
 
-Solo el **cierre** (`cierres_service::ejecutar_cierre_marcaje_real`): la fila de operario en todo cierre y la fila `F` en FINAL. No hay procesos por lotes, temporizadores ni triggers en el repositorio (`01-arquitectura-actual.md` §5). Fuera del repo: [?] (Q-10…Q-12; P-05).
+Solo el **cierre** (`cierres_service::ejecutar_cierre_marcaje_real`): la fila de operario en todo cierre y la fila `F` en FINAL. No hay procesos por lotes, temporizadores ni triggers en el repositorio (`01-arquitectura-actual.md` §5). En MySQL tampoco: sin triggers, rutinas, vistas ni eventos (Q-10…Q-13, Q-11b) [C]. Fuera de la web, la interfaz de la app PyQt puede escribir filas de operario y `F` con su propia lógica (`03` §1.3, §2.2); si se usa hoy, [?] (P-02, Q-35).
 
 ## 4. Cálculos
 
@@ -115,7 +115,8 @@ Relación entre ambos en los datos [C]:
 | Migración `migraciones/2026-12-09_catalogo_tipo_actividad.sql` | Crea `catalogo` e inserta 4 motivos; **pendiente** | C (script) |
 | Cierres posteriores de la misma clave | No modifican filas antiguas, pero **las leen**: la ΣMT y la `F` dependen del histórico, incluidas las correcciones manuales (R-35) | C |
 | Filas `F` antiguas | No se recalculan; la nueva `F` sustituye a la anterior como "total" (D-5, D-9) | C |
-| Procesos externos (ERP, informes, PyQt) | [?] (P-02, P-05; Q-25) | ? |
+| App PyQt (interfaz de marcajes) | Inserta filas nuevas (operario sin `duracion` ni `totalUsuario`; `F` aparte); no actualiza filas existentes en el código revisado | C (código) / ? (uso actual: Q-35) |
+| Procesos externos (ERP, informes) | No modifican: `enviado`, `usuarioFinalizacion`, `produccionUnidad` siempre `NULL` (Q-25); sin triggers ni eventos (Q-10, Q-11b). Si leen, [?] (P-05) | C (no escriben esas columnas) / ? (lectura) |
 
 ## 6. Consumidores de la información
 
@@ -127,11 +128,12 @@ Relación entre ambos en los datos [C]:
 | Pantalla | Solo memoria (marcajes activos y contadores visuales) | C |
 | Reportes e indicadores | **No hay ninguno en el repositorio** | C |
 | Consumidores de la `F` | Toman la última `F` por OP + actividad + máquina (D-9, D-15); qué proceso es, [?] | ? (P-05) |
-| Columna `enviado` | No la escribe la web; el nombre sugiere una marca de exportación | I / ? (Q-25) |
+| Columna `enviado` | Nadie la escribe: 0 filas con valor (Q-25). Ningún proceso marca las filas como exportadas | C |
+| Integridad del total | 66 filas FINAL sin `F` posterior (Q-19; 36 desde 2026-09): para esas claves, la última `F` no incluye el último cierre. Causa [?] (Q-33) | C (dato) / ? (causa) |
 
 ## 7. ¿Se puede modificar la información histórica tras el cierre?
 
 - **Desde el código: no** se modifican ni borran filas de `resumenmarcajes` [C]. Sí se borran, al cerrar, las lecturas crudas de `datossensados` (queda la copia en `mensajes_mqtt`) [C].
 - **Sí, fuera del código**: correcciones manuales (P-11) y el UPDATE de `tipoActividad` previsto [C].
 - **Indirectamente**: el "valor consolidado" de una clave (la última `F`) cambia cada vez que se reabre y se cierra con FINAL (D-5) [C]; una corrección manual de un MT cambia los cierres posteriores de su ciclo (D-13, R-35) [C].
-- **Procesos externos**: [?] (Q-10…Q-13, Q-25).
+- **Procesos externos**: ningún proceso de MySQL modifica datos (Q-10…Q-13, Q-11b) y nadie escribe las columnas de exportación (Q-25) [C]. La app PyQt solo inserta [C en su código]; quién lee `resumenmarcajes` sigue [?] (P-05).

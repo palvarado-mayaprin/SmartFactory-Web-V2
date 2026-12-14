@@ -78,7 +78,7 @@ El marcaje activo se busca **primero en memoria y después en BD** (`usuarios_se
 | V7 | Topic o recurso libre (repite V3) | idem (165-187) | BD | Pasa |
 
 > V2 incluye `OR recursoalternativo` (`services/marcajes_service.py:32`; sin commit hasta 2026-11-15, versionado en un commit propio). Sin él, solo se busca por `recurso`.
-> - Alcance [C]: todas las aperturas (productiva, improductiva, pausa, retorno tras improductivo y los endpoints `preparar`/`simular`) pasan por `obtener_mac_por_recurso`; el relevo MT reutiliza el topic del marcaje cerrado y no consulta `macdirectorio`. `obtener_recursos_existentes_improductivo` y la carga de MAC de `mqtt_service` no cambian.
+> - Alcance [C]: todas las aperturas (productiva, improductiva, pausa, retorno tras improductivo y los endpoints `preparar`/`simular`) pasan por `obtener_mac_por_recurso`; el relevo MT también: arma el payload sin topic y llama a `iniciar_marcaje_real_bd`, que vuelve a consultar `macdirectorio` y recalcula MAC y topic (`services/persistencia_marcajes_service.py:725-735`; corregido el 2026-12-14, DS-01 de `auditoria/2026-12-14-marcajes/01-arquitectura-actual.md` §9). `obtener_recursos_existentes_improductivo` y la carga de MAC de `mqtt_service` no cambian.
 > - [C] Si la columna no existe, la consulta devuelve `None` (error de MySQL) y **toda apertura** se bloquea con "No existe sensor/MAC". Su existencia es [?] (P-09).
 > - [C] `LIMIT 1` sin `ORDER BY`: si un valor coincide con el `recurso` de una fila y el `recursoalternativo` de otra, la MAC elegida no es determinista.
 > - **No lo modifiques ni lo reviertas sin autorización** (P-09).

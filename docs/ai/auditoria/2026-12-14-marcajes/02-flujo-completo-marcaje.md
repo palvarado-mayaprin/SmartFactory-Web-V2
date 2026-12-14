@@ -1,4 +1,4 @@
-# 02 — Flujo completo del marcaje (auditoría de marcajes, fase A)
+# 02 — Flujo completo del marcaje (auditoría de marcajes)
 
 Base `863e894` · etiquetas [C]/[I]/[?] como en `01-arquitectura-actual.md` · req. §3.1-§3.3. Las rutas sin carpeta de las fichas se resuelven así: `app.js` = `static/js/app.js`; los servicios, en `services/`.
 
@@ -96,9 +96,9 @@ Base `863e894` · etiquetas [C]/[I]/[?] como en `01-arquitectura-actual.md` · r
 | 15 | Log `APERTURA_REAL_OK` | 354-367 | Nunca rompe el flujo (20-33) |
 | 16 | API: memoria (`agregar_o_actualizar_marcaje_estado`) + WS `MARCAGES_ACTIVOS_ACTUALIZADOS` | `api/marcajes_api.py:87-96` | — |
 
-**Registro inicial** (`services/marcajes_service.py:195-210`): `marcajeactivo (numOp, descrip, cantidad, recurso, actividad, username, topic, produccionUnidad, wo_number, tk_id, estadoResolucion, tituloOt)`. **No se guarda la hora de inicio** [C]. Si la tabla tiene más columnas (p. ej. una fecha con `DEFAULT`): [?] (Q-01).
+**Registro inicial** (`services/marcajes_service.py:195-210`): `marcajeactivo (numOp, descrip, cantidad, recurso, actividad, username, topic, produccionUnidad, wo_number, tk_id, estadoResolucion, tituloOt)`. **No se guarda la hora de inicio** [C]: la tabla no tiene ninguna columna de fecha (DDL, Q-01).
 
-Condiciones que permiten abrir: OP elegible, OT resuelta, usuario sin marcaje, recurso con MAC, máquina libre en BD y en memoria del proceso, campos completos y flag activo [C]. Entre las validaciones y el INSERT no hay bloqueo ni transacción (R-06); la existencia de claves `UNIQUE` en `marcajeactivo` es [?] (P-03, Q-01, Q-08).
+Condiciones que permiten abrir: OP elegible, OT resuelta, usuario sin marcaje, recurso con MAC, máquina libre en BD y en memoria del proceso, campos completos y flag activo [C]. Entre las validaciones y el INSERT no hay bloqueo ni transacción (R-06); `marcajeactivo` no tiene ninguna clave `UNIQUE` aparte de la PK `idRelacion` (Q-01, Q-08) [C]. Dentro de un proceso las aperturas se ejecutan de una en una (`01` §2.2); hoy no hay duplicados (Q-17).
 
 ### F-07 · Apertura improductiva — `POST /api/marcajes/iniciar-improductivo` [C]
 
@@ -126,7 +126,7 @@ Condiciones que permiten abrir: OP elegible, OT resuelta, usuario sin marcaje, r
 | Entrada | Payload de 8 campos (`services/mqtt_persistencia_simulada_service.py:75-108`). `numOp = "N/A"` → `"100"` (89-90). Menos de 8 campos → se descarta |
 | Transformaciones | `fechatiempo = fecha + ' ' + tiempo` **del ESP** (92-94); `idmensaje = "{mac} {fecha} {tiempo}"` (300); `unidadesCalculadasConglomerado` = actual − último `cantpliegos` de la MAC en `mensajes_mqtt` (o actual si no hay anterior o si baja) (111-187) |
 | Lee | `mensajes_mqtt` último por MAC `ORDER BY fechatiempo DESC LIMIT 1` (120-126) |
-| Escribe | `INSERT IGNORE mensajes_mqtt` (idmensaje, numOp, cantpliegos, actividad, actividadreal, velocidadreal, fecha, tiempo, fechatiempo, mac, unidadesSensadasPeriodo, unidadesCalculadasConglomerado) (190-196, 324). `INSERT IGNORE datossensados` (mismos campos sin el conglomerado) (199-205, 333), **salvo `numOp = 100`** (312-313) |
+| Escribe | `INSERT IGNORE mensajes_mqtt` (idmensaje, numOp, cantpliegos, actividad, actividadreal, velocidadreal, fecha, tiempo, fechatiempo, mac, unidadesSensadasPeriodo, unidadesCalculadasConglomerado) (190-196, 324). `INSERT IGNORE datossensados` (mismos campos sin el conglomerado) (199-205, 333), **salvo `numOp = 100`** (312-313). En `mensajes_mqtt` la PK es `idmensaje` (Q-03): un segundo mensaje de la misma MAC en el mismo segundo **se descarta**; en `datossensados` no hay `UNIQUE` y se guardan ambos (Q-02) [C] |
 | Relaciones | Ninguna explícita: `numOp`, `actividad` y `mac` **vienen del payload del ESP**, no de `marcajeactivo`. No se comprueba que haya un marcaje abierto. El vínculo con el marcaje solo se hace al cerrar, por `numOp + actividad + mac` (F-10) |
 | Resultado | Filas crudas por mensaje; log en `logs/mqtt_persistencia.log`; alerta si el conglomerado > 48 (346-380) |
 | Si falla | Error de BD → `ok:false` y línea `ERROR` en el log; **sin reintento** (208-237). Una excepción posterior en `_on_message` no está capturada (R-30) |
@@ -258,7 +258,7 @@ Solo tras un FINAL correcto cuyo código de actividad contiene `ARR` (`app.js:37
 | INSERT `marcajeactivo` (`None`) | Nada | 409 |
 | Excepción no MySQL en el INSERT | Nada [I: depende del punto] | 500 |
 | Publicación del inicio | `marcajeactivo` sí; el ESP no recibió el inicio | `ok:true` con aviso |
-| Dos aperturas simultáneas | Posibles dos filas (sin lock) | ok ambas (R-06; UNIQUE ?) |
+| Dos aperturas simultáneas | En el mismo proceso, se serializan (`01` §2.2); entre procesos, posibles dos filas: sin lock ni `UNIQUE` (Q-01) | ok ambas (R-06) |
 
 ### 18.2 Durante [C]
 
@@ -266,7 +266,7 @@ Solo tras un FINAL correcto cuyo código de actividad contiene `ARR` (`app.js:37
 |---|---|
 | Broker o MQTT caído | No se reciben DATOS; no se persisten; FINAL/MD bloqueados si `publicar` detecta el servicio parado |
 | MySQL caído al arrancar MQTT | Se suscribe sin ningún `-DATOS` (`services/mqtt_service.py:72-85`, 116-125; R-09) |
-| INSERT `datossensados` | Lectura perdida para el cierre; sin reintento |
+| INSERT `datossensados` | Lectura perdida para el cierre; sin reintento. Con `INSERT IGNORE` y modo estricto (Q-24), un valor no convertible no falla: se guarda truncado o como fecha cero. Hay 5 840 filas con fecha cero (Q-16b); que vengan de este camino es [I] |
 | Reinicio de uvicorn | Memoria vacía hasta la próxima carga de página; las filas de BD siguen |
 
 ### 18.3 Cierre [C] (detalle y recuperación en `docs/ai/09-riesgos.md`, matriz de R-01, vigente)

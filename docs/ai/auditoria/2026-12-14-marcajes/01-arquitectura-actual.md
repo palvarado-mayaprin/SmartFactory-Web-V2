@@ -1,4 +1,4 @@
-# 01 — Arquitectura actual (auditoría de marcajes, fase A)
+# 01 — Arquitectura actual (auditoría de marcajes)
 
 - **Base**: commit `863e894` (v20.27.0). Todas las referencias `archivo:línea` son de ese commit.
 - **Etiquetas**: **[C]** comprobado en el código · **[I]** inferido · **[?]** no verificable con el repositorio (se indica qué evidencia falta).
@@ -64,7 +64,7 @@ Todas las llamadas POST pasan por `postJson` (`static/js/app.js:109-133`): ante 
 | `POST /api/marcajes/simular-cierre` | `api/marcajes_api.py:264-277` | Solo lecturas (y log de negativos si el cálculo da < 0) |
 | `POST /api/mqtt/iniciar`, `detener` | `api/mqtt_api.py:8-18` | Conecta o desconecta MQTT; sin MQTT no hay persistencia DATOS ni cierres FINAL/MD |
 
-Los endpoints `async` de apertura y cierre llaman a servicios **síncronos** (BD, Optimus, MQTT) dentro de la corrutina (`api/marcajes_api.py:79`, `105`, `163`, `282`) [C]. Efecto sobre el *event loop*: [I] mientras dura la llamada no se atienden otras corrutinas del mismo proceso (WS incluidos).
+Los endpoints `async` de apertura y cierre llaman a servicios **síncronos** (BD, Optimus, MQTT) dentro de la corrutina (`api/marcajes_api.py:79`, `105`, `163`, `282`) [C]. Efecto sobre el *event loop*: [I] mientras dura la llamada no se atienden otras corrutinas del mismo proceso (WS incluidos). Consecuencia [C por construcción]: **dentro de un mismo proceso** las aperturas, los relevos y los cierres se ejecutan de uno en uno (no hay `await` entre la validación y la escritura); las carreras de R-06 y el cierre doble solo son posibles entre procesos distintos: otra instancia del backend o la app PyQt (§5).
 
 ## 3. Mecanismos de comunicación
 
@@ -96,6 +96,8 @@ Semántica de `dtbSmartFactory.consultaSmartFactory` [C]:
 - En otro caso → `fetchall()` (lista, vacía si no hay filas).
 - Los llamadores suelen usar `if not resultado`, que no distingue error de "sin filas" (R-03).
 
+Servidor MySQL [C] (Q-24, 2026-12-14): `sql_mode` con `STRICT_TRANS_TABLES`, `NO_ZERO_DATE` y `NO_ZERO_IN_DATE`; `autocommit = 1`; aislamiento `REPEATABLE-READ`; zona horaria la del sistema (hora central, UTC−6). Con modo estricto, un `INSERT` normal con `''` o texto no numérico en una columna `INT`, o con una fecha inválida, **falla**; un `INSERT IGNORE` (persistencia MQTT) lo convierte en aviso y guarda el valor truncado o una fecha cero.
+
 Persistencia fuera de la BD [C] (`logs/`, ignorado por git):
 
 | Archivo | Escritor | Contenido (tipo de evento) |
@@ -116,8 +118,10 @@ Persistencia fuera de la BD [C] (`logs/`, ignorado por git):
 | Reconexión WS del navegador | `onclose` | Reintento cada 3 s | `static/js/app.js:1627`, `1874` | C |
 | Sincronización memoria ← BD | Cada carga de página (y botón *Sincronizar BD*) | Reemplaza toda la memoria del proceso | `static/js/app.js:1813-1818`, `1720-1728`; `api/marcajes_api.py:194-209` | C |
 | Tareas programadas en el backend | — | **No hay** temporizadores, hilos propios, `create_task` ni planificadores en el código | búsqueda en `*.py`, `*.js`: solo `main.py:37`, `57`, `static/js/app.js:1627`, `1874` | C |
-| Eventos/triggers/rutinas de MySQL | — | Usuario: no hay triggers ni procedimientos en `smartfactory` (`docs/ai/05-cantidadreal.md`, cabecera). Eventos programados: no consta | — | C declarado (triggers, rutinas) / ? (eventos: Q-10…Q-12) |
-| Consumidores externos de `resumenmarcajes` | — | Toman la última `F` por OP + actividad + máquina (D-9, D-15) | — | ? (P-05: proceso no identificado) |
+| Eventos/triggers/rutinas/vistas de MySQL | — | Ninguno: sin triggers (Q-10), rutinas (Q-12) ni vistas (Q-13); `event_scheduler = ON` pero **sin eventos** en ningún esquema (Q-11, Q-11b) | — | C |
+| Escritor externo: app PyQt (`../src` o la copia `../smartFactoryWeb`) | Mensajes `-DATOS` recibidos por su propio cliente MQTT | Inserta en `datossensados` (sin `idmensaje`), `mensajes_mqtt` y `detecciontiempoimproductivo`; su interfaz también abre y cierra marcajes (`marcajeactivo`, `resumenmarcajes`) | `detecciontiempoimproductivo` (26,7 M filas) se escribió el 2026-12-14 (Q-07) y en esta máquina solo la escribe ese código (`../src/servicios/mqtt_conexion.py`, `deteccionTiempoImproductivo`) | C (tabla escrita hoy) / I fuerte (es PyQt) / ? (equipo, versión y si se usa su interfaz: P-02) |
+| Escritor externo de `historico_mensajes_mqtt` | — | Un resumen diario por MAC (`uq_mac_fecha`, columna `fuente`); escrita el 2026-12-14 | Q-07, Q-29; ningún código de esta máquina la nombra | ? (proceso no identificado) |
+| Consumidores externos de `resumenmarcajes` | — | Toman la última `F` por OP + actividad + máquina (D-9, D-15). Nadie escribe `enviado`, `usuarioFinalizacion` ni `produccionUnidad`: siempre `NULL` (Q-25) | — | ? (P-05: proceso no identificado; no hay vistas, Q-13) |
 | Procesos de Optimus | — | — | — | ? (fuera del repo) |
 
 ## 6. Flags que cambian el comportamiento (`config.py`) [C]

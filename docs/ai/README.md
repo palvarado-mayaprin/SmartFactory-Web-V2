@@ -42,6 +42,7 @@ Además, cada documento separa estos cinco planos. **No los mezcles**:
 | [15-adr-cantidadreal.md](15-adr-cantidadreal.md) | ADR **aprobado**: corrección de `cantidadreal` (iteración 1, **v20.26.0**, validada en MySQL) y de la fila `F` con improductivos solo FINAL (iteración 2, **v20.27.0**) según las reglas D-4…D-15, opciones, simulación histórica, impacto y plan | Vas a tocar la resta de MT, el agregado `F` o los cierres |
 | [16-adr-tipo-actividad.md](16-adr-tipo-actividad.md) | ADR **propuesto**: `resumenmarcajes.tipoActividad` (1 productiva / 2 improductiva) según una tabla `catalogo` genérica; decisiones D-1…D-9, migraciones y plan en 2 iteraciones (v20.28.0, v20.29.0) | Vas a tocar `tipoActividad`, el catálogo o los motivos improductivos |
 | [auditoria/](auditoria/) | Instantáneas históricas de las fases 1 y 2 (no se editan) y el informe de cantidades negativas (2026-12-03) | Para rastrear el origen de un hallazgo |
+| [auditoria/2026-12-14-marcajes/](auditoria/2026-12-14-marcajes/README.md) | Auditoría del ciclo de vida del marcaje sobre `863e894`, con evidencia SQL: arquitectura, flujo, BD, consolidación, diagramas, hallazgos AM-xx y propuestas PR-xx (no aprobadas) | Necesitas la radiografía completa del marcaje o el origen de R-41…R-43 |
 
 ## Fuentes de evidencia
 
