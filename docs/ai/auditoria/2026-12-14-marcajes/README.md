@@ -47,3 +47,5 @@ Radiografía técnica y funcional del marcaje en SmartFactory Web, desde la iden
 - Los riesgos y decisiones registrados se citan por su ID de `docs/ai/09-riesgos.md` (R-xx) y `docs/ai/10-decisiones-pendientes.md` (P-xx, D-xx, M-xx). Los hallazgos nuevos de nivel medio o superior que no tenían R-xx se registraron allí como R-41…R-43 (C-8).
 - 01-05 describen el comportamiento actual; los hallazgos van en 06 y las recomendaciones, no aprobadas, en 07.
 - Sin credenciales, hosts, IP, cuentas de BD ni datos de operarios.
+
+Addendum 2026-12-15: servicio paralelo → [../2026-12-15-servicio-paralelo.md](../2026-12-15-servicio-paralelo.md)
