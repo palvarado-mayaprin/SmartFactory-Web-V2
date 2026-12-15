@@ -26,7 +26,7 @@ No se repite lo ya decidido o planificado; se enlaza (C-10):
 
 | Campo | Contenido |
 |---|---|
-| Situación actual | 36 FINAL sin `F` en la etapa web, todos improductivos con `F` anterior (Q-33): desbordamiento `int` de la `F` acumulada de v20.25 (`06` AM-18, Q-39). El INSERT de la `F` no se comprueba |
+| Situación actual | 36 FINAL sin `F` en la etapa web (cota inferior: 577 FINAL improductivos sin `F` entre ago. y dic., Q-42), todos improductivos con `F` anterior (Q-33): desbordamiento `int` de la `F` acumulada de v20.25 [C] (`06` AM-18, Q-39, Q-42). La `F` máxima de COMIDA está a menos de un 2 % del límite y, con v20.25, la siguiente lo pasa [C]: argumento para confirmar P-32 y desplegar v20.27 pronto. El INSERT de la `F` no se comprueba |
 | Situación propuesta | 1) Tras desplegar v20.27 (D-11 elimina el desbordamiento hacia delante), comprobar con Q-33 que no aparecen FINAL sin `F` nuevos. 2) Comprobar el resultado del INSERT `F` y registrarlo (M-02, M-03) como primer paso del proyecto de cierres pendientes (D-12), sin cambiar el cálculo. Las `F` históricas afectadas no se reescriben (D-8) |
 | Componentes | `services/cierres_service.py` (paso del INSERT `F`); pruebas |
 | Tablas | Ninguna cambia de estructura |
@@ -41,7 +41,7 @@ No se repite lo ya decidido o planificado; se enlaza (C-10):
 | Campo | Contenido |
 |---|---|
 | Situación actual | ~11,1 M filas sin marcaje: 87,9 % `numOp = 100`, que no entra en ningún cierre; 12 % (~1,35 M) con otra OP, que puede alargar el siguiente cierre de su clave + MAC (Q-32) |
-| Situación propuesta | 1) **Primero `numOp = 100`**: purga independiente de PyQt (PR-01) y de cualquier cierre, porque ningún DELETE ni cálculo las usa (`services/cierres_service.py:692-695`); fecharlas antes con Q-41. 2) Después el resto: Pablo, fuera de turno y por lotes, borra filas **sin marcaje abierto que las reclame** y anteriores a un umbral acordado, tras un `SELECT COUNT(*)` con el mismo `WHERE` y una copia. 3) Para que no vuelva: decidir qué hacer con DATOS sin marcaje (descartar, o guardarlos solo en `mensajes_mqtt`), con P-01 y M-13 |
+| Situación propuesta | 1) **Primero `numOp = 100`**: purga independiente de PyQt (PR-01) y de cualquier cierre, porque ningún DELETE ni cálculo las usa (`services/cierres_service.py:692-695`). Siguen llegando cada mes con un escritor no identificado (Q-41): sin identificarlo (P-02), la purga habrá que repetirla [I]. 2) Después el resto: Pablo, fuera de turno y por lotes, borra filas **sin marcaje abierto que las reclame** y anteriores a un umbral acordado, tras un `SELECT COUNT(*)` con el mismo `WHERE` y una copia. 3) Para que no vuelva: decidir qué hacer con DATOS sin marcaje (descartar, o guardarlos solo en `mensajes_mqtt`), con P-01 y M-13 |
 | Componentes | Ninguno para la purga; `services/mqtt_persistencia_simulada_service.py` para la prevención |
 | Tablas | `datossensados` (datos, no estructura) |
 | Riesgos | Borrar lecturas de un marcaje abierto o de un relevo en curso: el `WHERE` debe excluir todas las claves de `marcajeactivo` y lo reciente |
@@ -138,10 +138,10 @@ Ya propuestas y vigentes: M-07 (credenciales, R-14), M-08 (SQL parametrizado, R-
 
 | Orden | Qué | Por qué primero | Depende de |
 |---|---|---|---|
-| 1 | Consultas pendientes (Q-41 y las que queden; solo lectura) | Fechan el residuo `numOp = 100` y cierran lo que sigue [?] sin tocar nada | — |
+| 1 | Consultas pendientes (solo lectura; Q-41 y Q-42 ya ejecutadas) | Cierran lo que sigue [?] sin tocar nada | — |
 | 2 | Desplegar v20.27 (P-32) | Corrige R-02, R-12, R-13 en producción y elimina hacia delante el desbordamiento de la `F` improductiva (AM-18, D-11); ya aprobado | Pruebas en verde |
 | 3 | PR-02 (FINAL sin `F`) | Confirma que no aparecen nuevos y hace visible el fallo; la parte de código encaja con D-12 | v20.27 desplegada |
-| 4 | PR-03 (purga de `datossensados`), primero `numOp = 100` | El 87,9 % del residuo no afecta a ningún cierre y no depende de PR-01 | Q-41 para la primera parte; P-01/M-13 para la prevención |
+| 4 | PR-03 (purga de `datossensados`), primero `numOp = 100` | El 87,9 % del residuo no afecta a ningún cierre y no depende de PR-01 | Escritor de `numOp = 100` (Q-41, P-02) para que no vuelva; P-01/M-13 para la prevención |
 | 5 | PR-01 (escritor externo) | Inventaría un escritor no controlado de la BD y quizá del broker | P-02 |
 | 6 | v20.28 / v20.29 (ADR `16`) | Ya planificadas; incluyen AM-03 | `catalogo` creado |
 | 7 | PR-04 y PR-09 (documentales) | Fijan la regla de un solo escritor | PR-01 |

@@ -3,9 +3,10 @@
 Radiografía técnica y funcional del marcaje en SmartFactory Web, desde la identificación del operario hasta la consolidación en `resumenmarcajes`, con los hallazgos y las propuestas. Responde al requerimiento de Pablo del 2026-12-14 (copia de trabajo en `.trabajo-ia/auditoria-marcajes/REQUERIMIENTO.md`, fuera de Git).
 
 - **Base**: commit `863e894` (v20.27.0). Todas las referencias `archivo:línea` son de ese commit, salvo las de v20.25, con prefijo `c177758:`, y las de `../src` y `../smartFactoryWeb`, del disco.
-- **Evidencia SQL**: consultas de solo lectura que ejecutó Pablo el 2026-12-14, citadas como `Q-nn` (`.trabajo-ia/auditoria-marcajes/consultas_auditoria.sql` y `consultas_complementarias.sql`; resultados fuera de Git). Q-32…Q-40 ejecutadas; Q-41 (fecha del residuo `numOp = 100`) **pendiente**.
+- **Evidencia SQL**: consultas de solo lectura que ejecutó Pablo el 2026-12-14, citadas como `Q-nn` (`.trabajo-ia/auditoria-marcajes/consultas_auditoria.sql` y `consultas_complementarias.sql`; resultados fuera de Git). Q-32…Q-42 ejecutadas.
 - **Ubicación**: `docs/ai/auditoria/` en vez de `docs/auditoria-marcajes/` (C-1, confirmada por Pablo el 2026-12-14).
-- **Estado**: fases A (01-05) y B (06-07) terminadas; la revisión C dio **NO APTA** (N-1…N-8) y la fase B2 aplicó sus correcciones (C-11: carpeta reabierta). La carpeta se cierra cuando la re-revisión (fase C2) dé APTA.
+- **Estado final**: **APTA CON MENORES** (re-revisión C2), menores aplicados en B3; auditoría **cerrada**. Historia: fases A (01-05) y B (06-07); la revisión C dio NO APTA (N-1…N-8) y B2 aplicó sus correcciones; C2 dejó N-9 y la fecha de N-3, cerrados en B3 con Q-41 y Q-42.
+- **Fuera de la auditoría (no bloquea)**: qué equipo y versión escriben `detecciontiempoimproductivo` (Q-38: activo en seis máquinas, más 37 filas sin recurso, del 11 al 14 de diciembre) y si publican `-CONFIG`; quién escribe hoy las lecturas `numOp = 100` (Q-41); por qué la `F` improductiva se reinicia el 2026-12-09 y qué versión ejecuta producción (P-32); los consumidores de `resumenmarcajes` (P-05). `historico_mensajes_mqtt` la escribe un proceso Python diario externo al repositorio (Q-37).
 
 ## Índice
 
@@ -37,8 +38,8 @@ Radiografía técnica y funcional del marcaje en SmartFactory Web, desde la iden
 5. **Cierre**: publica el paro (FINAL/MD), inserta la fila del operario y, en FINAL, la `F`; borra lecturas y marcaje; sin transacción (`02` F-10, F-11).
 6. **Cálculo**: `cantidadreal` = último contador − MT del ciclo; `F` = suma de las filas de operario de la clave; duración = ventana de lecturas del sensor (`04` §4).
 7. **Después**: nada actualiza por código; hay correcciones manuales; sin triggers ni eventos; los consumidores de la `F` no están identificados (P-05) (`04` §5-§6).
-8. **Riesgos principales** (ninguno crítico ni alto): cierre no atómico con FINAL sin `F` por desbordamiento de la `F` improductiva de v20.25 (R-01, AM-18), residuo de lecturas, 87,9 % `numOp = 100` sin efecto en los cierres (AM-09), crecimiento de `mensajes_mqtt` (AM-17), escritor externo no inventariado (AM-16), sin autenticación (R-05) (`06`).
-9. **Mejoras**: completar las consultas pendientes (Q-41), desplegar v20.27 (elimina el desbordamiento hacia delante), hacer visible el fallo del INSERT `F` (PR-02), purgar con control empezando por `numOp = 100` (PR-03) e inventariar el escritor externo (PR-01) (`07` §6).
+8. **Riesgos principales** (ninguno crítico ni alto): cierre no atómico con FINAL sin `F` por desbordamiento de la `F` improductiva de v20.25 (R-01, AM-18; [C] por Q-42, 36 como cota inferior), residuo de lecturas, 87,9 % `numOp = 100` sin efecto en los cierres pero que sigue llegando cada mes (AM-09, Q-41), crecimiento de `mensajes_mqtt` (AM-17), escritor externo no inventariado (AM-16), sin autenticación (R-05) (`06`).
+9. **Mejoras**: confirmar la versión de producción (P-32), desplegar v20.27 (elimina el desbordamiento hacia delante), hacer visible el fallo del INSERT `F` (PR-02), purgar con control empezando por `numOp = 100` (PR-03) e inventariar el escritor externo (PR-01) (`07` §6).
 
 ## Convenciones
 

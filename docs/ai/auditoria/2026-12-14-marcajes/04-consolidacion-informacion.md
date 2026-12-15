@@ -27,7 +27,7 @@ Base `863e894` · etiquetas [C]/[I]/[?] · req. §3.4. Reglas vigentes: `docs/ai
 
 ## 3. Procesos que generan registros consolidados [C]
 
-Solo el **cierre** (`cierres_service::ejecutar_cierre_marcaje_real`): la fila de operario en todo cierre y la fila `F` en FINAL. No hay procesos por lotes, temporizadores ni triggers en el repositorio (`01-arquitectura-actual.md` §5). En MySQL tampoco: sin triggers, rutinas, vistas ni eventos (Q-10…Q-13, Q-11b) [C]. Fuera de la web, la interfaz de la app PyQt puede escribir filas de operario y `F` con su propia lógica (`03` §1.3, §2.2); si se usa hoy, [?] (P-02, Q-35).
+Solo el **cierre** (`cierres_service::ejecutar_cierre_marcaje_real`): la fila de operario en todo cierre y la fila `F` en FINAL. No hay procesos por lotes, temporizadores ni triggers en el repositorio (`01-arquitectura-actual.md` §5). En MySQL tampoco: sin triggers, rutinas, vistas ni eventos (Q-10…Q-13, Q-11b) [C]. Fuera de la web, el código de la interfaz PyQt puede escribir filas de operario y `F` con su propia lógica (`03` §1.3, §2.2); Q-35 no encuentra resúmenes con su formato desde 2026-09-07 (0 de 3 410) ni lecturas abiertas sin `idmensaje` [C].
 
 ## 4. Cálculos
 
@@ -85,7 +85,7 @@ Referencias: `services/cierres_service.py:49-86`, `931-972`.
 | Hora de apertura | **No se persiste**; la memoria la reinicia en cada sincronización | `services/persistencia_marcajes_service.py:58` |
 | "Tiempo efectivo" | **No existe** un cálculo distinto de `duracion` en el código | — |
 
-Consecuencias del mecanismo [C]: sin lecturas DATOS la duración es 0 aunque el marcaje haya estado abierto horas; tras un MT se borran las lecturas, así que el siguiente marcaje mide desde la primera lectura posterior; las paradas sin lecturas dentro del ciclo cuentan como tiempo; las lecturas residuales de la misma clave + MAC adelantan el `MIN` del cierre **siguiente** de esa clave, que después las borra (`06` AM-09: solo el 12 % del residuo, sin `numOp = 100`, Q-32; magnitud [I], Q-34).
+Consecuencias del mecanismo [C]: sin lecturas DATOS la duración es 0 aunque el marcaje haya estado abierto horas; tras un MT se borran las lecturas, así que el siguiente marcaje mide desde la primera lectura posterior; las paradas sin lecturas dentro del ciclo cuentan como tiempo; las lecturas residuales de la misma clave + MAC adelantan el `MIN` del cierre **siguiente** de esa clave, que después las borra (`06` AM-09: solo el 12 % del residuo, sin `numOp = 100`, Q-32; magnitud [I], Q-34). Las `numOp = 100`, que llegan todos los meses de 2026-05 a 2026-12 (Q-41), no entran en ningún cierre.
 
 ### 4.4 Producción e improductividad [C]
 
@@ -129,7 +129,7 @@ Relación entre ambos en los datos [C]:
 | Reportes e indicadores | **No hay ninguno en el repositorio** | C |
 | Consumidores de la `F` | Toman la última `F` por OP + actividad + máquina (D-9, D-15); qué proceso es, [?] | ? (P-05) |
 | Columna `enviado` | Nadie la escribe: 0 filas con valor (Q-25). Ningún proceso marca las filas como exportadas | C |
-| Integridad del total | 66 filas FINAL sin `F` posterior (Q-19; 36 desde 2026-09): para esas claves, la última `F` no incluye el último cierre. Los 36 son improductivos con `F` anterior (Q-33): la `F` acumulada de v20.25 (`c177758:services/cierres_service.py:869-875`) supera el límite `int` y el INSERT falla sin comprobarse (`:914`; Q-06, Q-24, Q-39). v20.27 lo elimina hacia delante (D-11); las `F` históricas quedan bajo D-8. Los 30 anteriores a la web: causa [?] | C (dato y causa de los 36, C-13) / ? (los 30) |
+| Integridad del total | 66 filas FINAL sin `F` posterior (Q-19; 36 desde 2026-09): para esas claves, la última `F` no incluye el último cierre. Los 36 son improductivos con `F` anterior (Q-33): la `F` acumulada de v20.25 (`c177758:services/cierres_service.py:869-875`) supera el límite `int` y el INSERT falla sin comprobarse (`:914`; Q-06, Q-24, Q-39): la `F` de cada motivo se duplica hasta rozar el límite y después falta hasta el 2026-12-09/10 (Q-42), así que los 36 son una cota inferior. v20.27 lo elimina hacia delante (D-11); las `F` históricas quedan bajo D-8. El reinicio de diciembre y los 30 anteriores a la web: causa [?] | C (dato y causa de la etapa web, Q-42) / ? (reinicio de diciembre; los 30) |
 
 ## 7. ¿Se puede modificar la información histórica tras el cierre?
 
