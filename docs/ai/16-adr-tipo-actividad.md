@@ -1,10 +1,11 @@
 # 16 — ADR: `resumenmarcajes.tipoActividad` y catálogo genérico (fase 1)
 
-> **Estado: PROPUESTO (2026-12-09), pendiente de la revisión de Pablo.**
+> **Estado: APROBADO (2026-12-15) por Pablo; iteración 1 en v20.28.0.**
 > - Es la aprobación que exige `CLAUDE.md` para tocar el cierre: añade una lectura antes del MQTT y una columna en los 3 INSERT de `resumenmarcajes`.
+> - Propuesto el 2026-12-09. Iteración 1 implementada el 2026-12-15 (`services/catalogo_service.py`, `tests/test_tipo_actividad.py`); pendiente de revisión independiente, de la migración y del despliegue. Iteración 2 (v20.29.0): pendiente.
 > - D-1…D-9 son decisiones de Pablo (2026-12-07/09). C-1…C-6 son propuestas de Cowork que Pablo puede cambiar al revisar.
 > - Las **D-x de este documento son locales**: D-1…D-9 de `16`. Las del ADR de `cantidadreal` se citan como «`15` D-11».
-> - Sin código modificado. Migraciones preparadas, **no ejecutadas**: `migraciones/2026-12-09_catalogo_tipo_actividad.sql` (antes del código) y `migraciones/2026-12-09_tipo_actividad_historico.sql` (después del código).
+> - Migraciones preparadas, **no ejecutadas**: `migraciones/2026-12-09_catalogo_tipo_actividad.sql` (antes del código) y `migraciones/2026-12-09_tipo_actividad_historico.sql` (después del código).
 >
 > Base: v20.27.0 + `0ccfe24`. Líneas = código de esa base. Análisis previo y resultados SQL de la fase 0: `.trabajo-ia/tipo-actividad/` (fuera de Git).
 
@@ -140,4 +141,6 @@ Las pruebas `caracterizacion` existentes no cambian su expectativa: el cierre a�
 ## 9. Preguntas abiertas
 
 - **P-32** · ¿Qué versión ejecuta producción? La fila 10542 (MD sobre la OP 12345, 2026-12-09) no es posible con v20.27. Si producción está en ≤ v20.26, desplegar v20.28 incluye también los cambios de v20.26 y v20.27 (`15`).
+  - **Resuelta (2026-12-15, Pablo)**: v20.27 está desplegada en planta. v20.28 se despliega encima de v20.27 (`10` P-32).
 - **P-33** · `activo = 0` hace dos cosas: deja de ofrecer el motivo en la pantalla (iteración 2) y deja de clasificarlo como improductivo al cerrar. ¿Se acepta que un marcaje abierto con un motivo dado de baja se guarde con 1? Alternativa: procedimiento de TI (no dar de baja un motivo con marcajes abiertos).
+  - **Decidida (2026-12-10, Pablo)**: procedimiento de TI. Antes de una baja, TI comprueba que no haya marcajes abiertos con el motivo; la consulta está en el bloque MANTENIMIENTO de la migración del catálogo. Sin código.

@@ -9,6 +9,7 @@ from typing import Any
 from db.conexion import dtbSmartFactory, dtbOptimus
 from config import ENABLE_REAL_DB_WRITES, ENABLE_REAL_MQTT_PUBLISH
 from services.marcajes_service import limpiar_sql
+from services.catalogo_service import es_actividad_improductiva
 
 
 logger = logging.getLogger(__name__)
@@ -629,6 +630,20 @@ def simular_cierre_marcaje(
         }
     wo_number, tk_id, query_wo_tk = ot_fijada["wo_number"], ot_fijada["tk_id"], ot_fijada["query"]
 
+    # tipoActividad (v20.28, docs/ai/16 C-2): 2 si la actividad es un motivo activo del catálogo; si no, 1.
+    # Se lee antes de cualquier publicación MQTT o escritura. Recibe la actividad sin limpiar (la limpia la consulta).
+    improductiva = es_actividad_improductiva(marcaje.get("actividad"))
+    if improductiva is None:
+        return {
+            "ok": False,
+            "modo": "ERROR_BD_CATALOGO",
+            "mensaje": (
+                "No se pudo leer el catálogo de actividades en BD. No se publicó MQTT ni se modificó la BD; "
+                "intente cerrar de nuevo."
+            ),
+        }
+    tipo_actividad = 2 if improductiva else 1
+
     # Diagnóstico v20.20: solo se ejecutan consultas adicionales cuando la cantidadreal es negativa.
     # El log es informativo y nunca altera, bloquea ni corrige el cierre.
     try:
@@ -676,18 +691,18 @@ def simular_cierre_marcaje(
 
     if pausa_improductiva:
         insert_resumen_usuario = f"""INSERT INTO smartfactory.resumenmarcajes
-    (numOp, recurso, actividad, cantidadcot, cantidadreal, username, tiempoinicio, tiempofinal, estado, totalUsuario, wo_number, tk_id, duracion, pliegosIncorrectos, variable01)
+    (numOp, recurso, actividad, cantidadcot, cantidadreal, username, tiempoinicio, tiempofinal, estado, totalUsuario, wo_number, tk_id, tipoActividad, duracion, pliegosIncorrectos, variable01)
 VALUES
     ('{num_op}', '{recurso}', '{actividad}', '{cantidad}', '{cantreal_calculada}', '{username}',
-     '{tmp_begin}', '{tmp_fin}', {insert_usuario_estado}, '{total_usuario_limpio}', '{limpiar_sql(wo_number)}', '{limpiar_sql(tk_id)}', '{duracion}', {pliegos_incorrectos_sql}, 1);"""
+     '{tmp_begin}', '{tmp_fin}', {insert_usuario_estado}, '{total_usuario_limpio}', '{limpiar_sql(wo_number)}', '{limpiar_sql(tk_id)}', {tipo_actividad}, '{duracion}', {pliegos_incorrectos_sql}, 1);"""
     else:
         # INSERT histórico para FINAL/MD/MT normales + pliegosIncorrectos (v20.24).
         # variable01 conserva su DEFAULT NULL al no incluirse en la sentencia.
         insert_resumen_usuario = f"""INSERT INTO smartfactory.resumenmarcajes
-    (numOp, recurso, actividad, cantidadcot, cantidadreal, username, tiempoinicio, tiempofinal, estado, totalUsuario, wo_number, tk_id, duracion, pliegosIncorrectos)
+    (numOp, recurso, actividad, cantidadcot, cantidadreal, username, tiempoinicio, tiempofinal, estado, totalUsuario, wo_number, tk_id, tipoActividad, duracion, pliegosIncorrectos)
 VALUES
     ('{num_op}', '{recurso}', '{actividad}', '{cantidad}', '{cantreal_calculada}', '{username}',
-     '{tmp_begin}', '{tmp_fin}', {insert_usuario_estado}, '{total_usuario_limpio}', '{limpiar_sql(wo_number)}', '{limpiar_sql(tk_id)}', '{duracion}', {pliegos_incorrectos_sql});"""
+     '{tmp_begin}', '{tmp_fin}', {insert_usuario_estado}, '{total_usuario_limpio}', '{limpiar_sql(wo_number)}', '{limpiar_sql(tk_id)}', {tipo_actividad}, '{duracion}', {pliegos_incorrectos_sql});"""
 
     delete_datossensados = f"""DELETE FROM smartfactory.datossensados
 WHERE numOp = '{num_op}'
@@ -709,10 +724,10 @@ WHERE numOp = '{num_op}'
 
         insert_resumen_final = f"""/* Luego de insertar el resumen del usuario, se calcula el agregado de la actividad y se inserta el cierre final SMARTFACTORY. */
 INSERT INTO smartfactory.resumenmarcajes
-    (numOp, recurso, actividad, cantidadcot, cantidadreal, username, tiempoinicio, tiempofinal, duracion, estado, totalUsuario, wo_number, tk_id, pliegosIncorrectos)
+    (numOp, recurso, actividad, cantidadcot, cantidadreal, username, tiempoinicio, tiempofinal, duracion, estado, totalUsuario, wo_number, tk_id, tipoActividad, pliegosIncorrectos)
 VALUES
     ('{num_op}', '{recurso}', '{actividad}', '{cantidad}', '<SUM(cantidadreal)>', 'SMARTFACTORY',
-     '<MIN(tiempoinicio)>', '<MAX(tiempofinal)>', '<SUM(duracion)>', 'F', '{total_usuario_limpio}', '{limpiar_sql(wo_number)}', '{limpiar_sql(tk_id)}', <SUM(pliegosIncorrectos) filas de usuario>);"""
+     '<MIN(tiempoinicio)>', '<MAX(tiempofinal)>', '<SUM(duracion)>', 'F', '{total_usuario_limpio}', '{limpiar_sql(wo_number)}', '{limpiar_sql(tk_id)}', {tipo_actividad}, <SUM(pliegosIncorrectos) filas de usuario>);"""
         sql_bloques.append(query_agregado_final)
         sql_bloques.append(query_pliegos_final)
         sql_bloques.append(insert_resumen_final)
@@ -770,6 +785,7 @@ VALUES
                 "pliegosIncorrectos": pliegos_incorrectos_valor,
                 "wo_number": wo_number,
                 "tk_id": tk_id,
+                "tipoActividad": tipo_actividad,
                 "estadoResolucion": ot_fijada["estadoResolucion"],
                 "tituloOt": ot_fijada["tituloOt"],
                 "topic": topic,
@@ -963,10 +979,10 @@ def ejecutar_cierre_marcaje_real(
 
             insert_final_ejecutado = f"""
                 INSERT INTO smartfactory.resumenmarcajes
-                    (numOp, recurso, actividad, cantidadcot, cantidadreal, username, tiempoinicio, tiempofinal, duracion, estado, totalUsuario, wo_number, tk_id, pliegosIncorrectos)
+                    (numOp, recurso, actividad, cantidadcot, cantidadreal, username, tiempoinicio, tiempofinal, duracion, estado, totalUsuario, wo_number, tk_id, tipoActividad, pliegosIncorrectos)
                 VALUES
                     ('{num_op}', '{recurso}', '{actividad}', '{limpiar_sql(valores.get('cantidadcot'))}', '{limpiar_sql(total_cantidad)}', 'SMARTFACTORY',
-                     '{limpiar_sql(inicio)}', '{limpiar_sql(fin)}', '{limpiar_sql(duracion)}', 'F', '{limpiar_sql(valores.get('totalUsuario'))}', '{limpiar_sql(valores.get('wo_number'))}', '{limpiar_sql(valores.get('tk_id'))}', {_sql_entero_o_null(pliegos_incorrectos_final)})
+                     '{limpiar_sql(inicio)}', '{limpiar_sql(fin)}', '{limpiar_sql(duracion)}', 'F', '{limpiar_sql(valores.get('totalUsuario'))}', '{limpiar_sql(valores.get('wo_number'))}', '{limpiar_sql(valores.get('tk_id'))}', {int(valores.get('tipoActividad'))}, {_sql_entero_o_null(pliegos_incorrectos_final)})
             """
             dtbSmartFactory(insert_final_ejecutado).consultaSmartFactory()
             queries_ejecutados.append(insert_final_ejecutado)

@@ -74,6 +74,8 @@ LIMIT 1;
 -- =====================================================================
 -- MANTENIMIENTO (D-9, C-1): alta con INSERT; baja lógica, nunca DELETE.
 -- Antes de dar de baja un motivo, ver P-33 (marcajes abiertos con él).
+-- P-33: antes de dar de baja un motivo, debe devolver 0
+-- SELECT COUNT(*) FROM smartfactory.marcajeactivo WHERE numOp = '12345' AND actividad = '...';
 -- UPDATE smartfactory.catalogo SET activo = 0
 --  WHERE tipoCatalogo = 'ACTIVIDAD_IMPRODUCTIVA' AND codigo = '...';
 -- =====================================================================

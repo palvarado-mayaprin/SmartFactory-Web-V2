@@ -3,7 +3,7 @@
 Conceptos:
 - **Marcaje**: usuario + OP + recurso + actividad + topic (`{mac}-OP`).
 - **Productivo**: OP real de Optimus.
-- **Improductivo**: OP centinela **`12345`** (README_V20_23; único criterio [C], `app.js:596`).
+- **Improductivo**: OP centinela **`12345`** (README_V20_23; único criterio [C], `app.js:596`). Excepción: `resumenmarcajes.tipoActividad` (v20.28) se clasifica por la **actividad** según `catalogo`, no por la OP (`16-adr-tipo-actividad.md`).
 - La cantidad (`cantidadreal`) se explica en `05-cantidadreal.md`. La identificación en `07-identificacion-biometria.md`.
 
 ---
@@ -16,7 +16,7 @@ Conceptos:
 |---|---|---|---|---|---|---|
 | Apertura productiva `persistencia_marcajes_service::iniciar_marcaje_real_bd` (211-388) | `iniciar-real-bd`, `iniciar-improductivo-bd`, relevo MT, retorno tras improductivo | (2026-11-24) **Resolución de OT** en Optimus, solo lectura (233-254; el relevo la hereda sin consultar Optimus). Un rechazo termina aquí, sin consultas a SmartFactory. Después, validaciones V1-V7 | **INSERT `marcajeactivo`** (305) | **Publicar inicio** `{mac}-OP` (330-352) | Log `APERTURA_REAL_OK` | El marcaje **queda abierto**; respuesta `ok:true` con un mensaje de aviso |
 | Apertura improductiva `::iniciar_marcaje_improductivo_bd` (392-538) | `iniciar-improductivo` | `SIN_TAREA` sin consultar Optimus (411); V1-V7 | INSERT (461) | Publicar inicio (486-508) | Log | Igual |
-| Cierre FINAL / MD `cierres_service::ejecutar_cierre_marcaje_real` (724-968) | `ejecutar-cierre-real` | Cálculo y validaciones (v20.27: un improductivo con MD o MT → 409 `TIPO_CIERRE_NO_PERMITIDO` **antes de cualquier lectura**, D-14), incluida (2026-11-24) la lectura de la OT fijada en `marcajeactivo` (`_obtener_ot_fijada`; si falla → 409 `ERROR_BD_OT` sin efectos); si `cantidadreal` < 0, diagnóstico y **escritura en `logs/cantidadreal_negativos.log`** (567-605, antes de flags, existencia y publicación: `05-cantidadreal.md` §1.3 y §5); SELECT de existencia (787-805) | **Publicar paro** (823-841) | INSERT resumen (846); **si falla → aborta (409) sin DELETE** (v20.24) [+ agregado `F` y suma de pliegos incorrectos (869-915) si FINAL] | DELETE `datossensados` (918) → DELETE `marcajeactivo` (922) | Si `publicar` devuelve `ok:false` → **aborta sin tocar la BD**. ⚠️ Puede devolver `ok:true` con el broker caído (R-04) |
+| Cierre FINAL / MD `cierres_service::ejecutar_cierre_marcaje_real` (802-1041) | `ejecutar-cierre-real` | Cálculo y validaciones (v20.27: un improductivo con MD o MT → 409 `TIPO_CIERRE_NO_PERMITIDO` **antes de cualquier lectura**, D-14), incluida (2026-11-24) la lectura de la OT fijada en `marcajeactivo` (`_obtener_ot_fijada`; si falla → 409 `ERROR_BD_OT` sin efectos) y, justo después (v20.28, `16` C-2), la del catálogo de actividades (`catalogo_service::es_actividad_improductiva`, 635; si falla → 409 `ERROR_BD_CATALOGO` sin efectos, R-39); si `cantidadreal` < 0, diagnóstico y **escritura en `logs/cantidadreal_negativos.log`** (649-685, antes de flags, existencia y publicación: `05-cantidadreal.md` §1.3 y §5); SELECT de existencia (865-883) | **Publicar paro** (901-919) | INSERT resumen (924; v20.28: + `tipoActividad`); **si falla → aborta (409) sin DELETE** (v20.24) [+ agregado `F` y suma de pliegos incorrectos (947-988; v20.28: + `tipoActividad`) si FINAL] | DELETE `datossensados` (991) → DELETE `marcajeactivo` (995) | Si `publicar` devuelve `ok:false` → **aborta sin tocar la BD**. ⚠️ Puede devolver `ok:true` con el broker caído (R-04) |
 | Cierre MT (misma función) | `ejecutar-cierre-real` | Igual | — (no publica) | INSERT resumen `MT` (si falla → aborta sin DELETE, v20.24) | DELETEs | No aplica |
 | Cierre heredado `persistencia_marcajes_service::cerrar_marcaje_real_bd` (541-623) | `cerrar-real-bd` (sin botón) | SELECT | DELETE `marcajeactivo` | — | — | Sin MQTT, sin resumen, sin borrar `datossensados` |
 
@@ -167,7 +167,7 @@ En Optimus no existen las actividades COMIDA/MANTO/… → `wo_number=0, tk_id=0
 4. `POST /api/marcajes/ejecutar-cierre-real` con **el objeto marcaje completo que tiene el navegador** y `pliegos_incorrectos`.
 
 **Backend** (orden en §0):
-1. `simular_cierre_marcaje` (474-720) valida:
+1. `simular_cierre_marcaje` (530-800) valida:
    - el tipo de cierre;
    - que `pausa_improductiva` solo vaya con MD;
    - (v20.27, D-14) que un improductivo (OP 12345) sea FINAL: si no, `{ok: false, modo: "TIPO_CIERRE_NO_PERMITIDO"}` sin leer, publicar ni escribir (la API responde 409; `/simular-cierre` responde 400 con el mensaje, como sus otras validaciones);
@@ -175,11 +175,12 @@ En Optimus no existen las actividades COMIDA/MANTO/… → `wo_number=0, tk_id=0
    - (v20.24) `pliegos_incorrectos`: `None` o entero ≥ 0 (también lo valida Pydantic con 422). En OP 12345 se fuerza `NULL`.
 2. Calcula la cantidad, los tiempos y `wo_number/tk_id`.
    - (2026-11-24) `wo_number/tk_id` salen de la OT **fijada al abrir** (`_obtener_ot_fijada`): `SELECT wo_number, tk_id, estadoResolucion, tituloOt FROM marcajeactivo` con las mismas condiciones que el SELECT de existencia. `AUTOMATICA`/`ELEGIDA` → los de la fila; `SIN_TAREA` → `0`/`0` (P-19); estado nulo, desconocido o sin fila → respaldo `_obtener_wo_tk` (comportamiento anterior). Error de BD (`None`) → 409 `ERROR_BD_OT` **antes** de publicar o escribir. `valores` añade `estadoResolucion` y `tituloOt`. La fila `F` usa los mismos `wo_number/tk_id`.
+   - (v20.28, `16-adr-tipo-actividad.md` C-2) Justo después, `tipoActividad`: `SELECT 1 FROM smartfactory.catalogo WHERE tipoCatalogo = 'ACTIVIDAD_IMPRODUCTIVA' AND activo = 1 AND codigo = '<actividad>' LIMIT 1` (`catalogo_service::es_actividad_improductiva`). Una fila → 2; ninguna → 1; error de BD (`None`) → 409 `ERROR_BD_CATALOGO` **antes** de publicar o escribir. `valores` añade `tipoActividad`.
    - `_obtener_wo_tk` (solo respaldo) usa `dtbOptimus`, que **lanza excepción**. La simulación se llama fuera del `try` (741) → HTTP 500 **antes** de escribir [C].
 3. Comprueba los flags.
 4. SELECT de existencia **exacto** (numOp, recurso, actividad, username, topic). Un error de BD también se trata como "no existe" (bloquea, seguro).
 5. Publica el paro.
-6. INSERT de la fila del usuario con `estado NULL`, `variable01` omitida y (v20.24) `pliegosIncorrectos`.
+6. INSERT de la fila del usuario con `estado NULL`, `variable01` omitida, (v20.24) `pliegosIncorrectos` y (v20.28) `tipoActividad`.
    - **(v20.24) Si el INSERT no devuelve `"Operación exitosa"`, el cierre se aborta**: respuesta 409 `INSERT_RESUMEN_FALLIDO`, sin agregado ni DELETE. El marcaje y `datossensados` quedan intactos para reintentar. En FINAL/MD el paro MQTT ya se publicó y el mensaje lo indica: el ESP queda parado con el marcaje activo y el reintento vuelve a publicar el paro (R-33, riesgo operativo abierto).
 7. **Agregado**:
    ```sql
@@ -191,7 +192,7 @@ En Optimus no existen las actividades COMIDA/MANTO/… → `wo_number=0, tk_id=0
    ```
    (v20.27, `_construir_query_agregado_final`; `15-adr-cantidadreal.md` D-5, D-6, D-11, D-15) Solo filas de operario de la clave con recurso, sin `F` anteriores; en un improductivo, solo su evento. Hasta v20.26 sumaba todas las filas de numOp+actividad, `F` incluidas (R-13).
    (v20.24) Después, `SELECT SUM(pliegosIncorrectos) … WHERE actividad, numOp, recurso (v20.27) AND (estado IS NULL OR estado <> 'F')`: suma solo filas de operario, de todos los ciclos. Si falla o no hay valores → `NULL`. Semántica completa de la fila `F`: `10-decisiones-pendientes.md` §3.4.
-   Seguido de `INSERT (…, username='SMARTFACTORY', estado='F', …, pliegosIncorrectos)`.
+   Seguido de `INSERT (…, username='SMARTFACTORY', estado='F', …, tipoActividad, pliegosIncorrectos)`; (v20.28) `tipoActividad` es el mismo valor de la fila del operario.
    - Si ese SELECT falla (`None`), la fila `F` **se inserta igualmente** con la cantidad y los tiempos del operario actual (`cierres_service.py:884-888`) [C] (E2). Ver `05-cantidadreal.md`.
    - Antes, en el paso 2, un error de MySQL en las lecturas de `datossensados` o de la suma de MT se convierte en 0 sin aviso y el cierre continúa (E1, `05-cantidadreal.md`).
 8. DELETE `datossensados WHERE numOp, actividad, mac`.

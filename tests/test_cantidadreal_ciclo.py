@@ -20,7 +20,8 @@ OP, ACT, REC = "51151", "H TIR FG", "PEG CAJ2"
 ESQUEMA = """CREATE TABLE smartfactory.resumenmarcajes (
     idrelacion INTEGER PRIMARY KEY AUTOINCREMENT, numOp TEXT, recurso TEXT, actividad TEXT, cantidadcot TEXT,
     cantidadreal INTEGER, username TEXT, tiempoinicio TEXT, tiempofinal TEXT, estado TEXT, totalUsuario TEXT,
-    wo_number TEXT, tk_id TEXT, duracion INTEGER, pliegosIncorrectos INTEGER, variable01 INTEGER)"""
+    wo_number TEXT, tk_id TEXT, tipoActividad INTEGER, duracion INTEGER, pliegosIncorrectos INTEGER,
+    variable01 INTEGER)"""
 
 
 class Planta:
