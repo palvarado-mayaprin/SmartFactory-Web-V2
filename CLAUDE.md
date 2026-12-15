@@ -74,7 +74,7 @@ Etiquetas: **[C]** confirmado · **[I]** inferido · **[?]** no verificable. No 
 - La OT y la tarea se fijan al abrir (`marcajeactivo`) y el cierre las copia; no se recalculan (v20.25).
 - Improductivo = OP centinela `12345`. `cantidadreal = última cantpliegos − SUM(MT del ciclo de numOp+actividad+recurso)`: solo los posteriores (por `idrelacion`) al último MD/FINAL de la clave o a otra actividad en la máquina (v20.26, ADR `15`). La fila `F` suma las filas de operario de numOp+actividad+recurso sin `F` anteriores; la de un improductivo, solo su evento (v20.27).
 - Un improductivo **solo** se cierra con FINAL: pantalla y servidor (409 `TIPO_CIERRE_NO_PERMITIDO`, D-14, v20.27).
-- El cierre lee `catalogo` antes del MQTT; sin la tabla, todos los cierres → 409 `ERROR_BD_CATALOGO` (v20.28, R-39). `tipoActividad` = 2 si la actividad es un motivo activo del catálogo; si no, 1.
+- El cierre lee `catalogo` antes del MQTT; sin la tabla, todos los cierres → 409 `ERROR_BD_CATALOGO` (v20.28, R-39). `tipoActividad` = 2 si la actividad es un motivo activo del catálogo; si no, 1. Desplegar: migración del catálogo → código → UPDATE histórico (`docs/ai/16` §6).
 - No hay autenticación en el servidor; los roles ADMIN/SU solo existen en CSS (R-05).
 - Las pruebas marcadas `caracterizacion` fijan el comportamiento **actual**, defectos incluidos. No cambies su expectativa sin una decisión aprobada.
 

@@ -85,3 +85,14 @@ def test_consulta_filtra_tipo_activo_y_codigo_con_limpiar_sql(bd):
     assert consulta.endswith("LIMIT 1")
     bd.responder(CATALOGO, [(1,)])
     assert es_actividad_improductiva("COMIDA") is True
+
+
+def test_catalogo_se_lee_antes_del_mqtt_y_del_primer_insert(bd, mqtt, escritura_habilitada):
+    """ADR 16 §4: la lectura del catálogo forma parte del paso 1, antes de cualquier efecto."""
+    preparar(bd)
+    assert ejecutar_cierre_marcaje_real(MARCAJE, "FINAL", 0)["ok"] is True
+    eventos = [e[0] if e[0] == "MQTT" else e[2] for e in bd.eventos]
+    catalogo = next(i for i, e in enumerate(eventos) if "FROM smartfactory.catalogo" in e)
+    publicacion = eventos.index("MQTT")
+    primer_insert = next(i for i, e in enumerate(eventos) if e.startswith("INSERT"))
+    assert catalogo < publicacion < primer_insert

@@ -167,7 +167,7 @@ En Optimus no existen las actividades COMIDA/MANTO/… → `wo_number=0, tk_id=0
 4. `POST /api/marcajes/ejecutar-cierre-real` con **el objeto marcaje completo que tiene el navegador** y `pliegos_incorrectos`.
 
 **Backend** (orden en §0):
-1. `simular_cierre_marcaje` (530-800) valida:
+1. `simular_cierre_marcaje` (530-798) valida:
    - el tipo de cierre;
    - que `pausa_improductiva` solo vaya con MD;
    - (v20.27, D-14) que un improductivo (OP 12345) sea FINAL: si no, `{ok: false, modo: "TIPO_CIERRE_NO_PERMITIDO"}` sin leer, publicar ni escribir (la API responde 409; `/simular-cierre` responde 400 con el mensaje, como sus otras validaciones);
@@ -176,7 +176,7 @@ En Optimus no existen las actividades COMIDA/MANTO/… → `wo_number=0, tk_id=0
 2. Calcula la cantidad, los tiempos y `wo_number/tk_id`.
    - (2026-11-24) `wo_number/tk_id` salen de la OT **fijada al abrir** (`_obtener_ot_fijada`): `SELECT wo_number, tk_id, estadoResolucion, tituloOt FROM marcajeactivo` con las mismas condiciones que el SELECT de existencia. `AUTOMATICA`/`ELEGIDA` → los de la fila; `SIN_TAREA` → `0`/`0` (P-19); estado nulo, desconocido o sin fila → respaldo `_obtener_wo_tk` (comportamiento anterior). Error de BD (`None`) → 409 `ERROR_BD_OT` **antes** de publicar o escribir. `valores` añade `estadoResolucion` y `tituloOt`. La fila `F` usa los mismos `wo_number/tk_id`.
    - (v20.28, `16-adr-tipo-actividad.md` C-2) Justo después, `tipoActividad`: `SELECT 1 FROM smartfactory.catalogo WHERE tipoCatalogo = 'ACTIVIDAD_IMPRODUCTIVA' AND activo = 1 AND codigo = '<actividad>' LIMIT 1` (`catalogo_service::es_actividad_improductiva`). Una fila → 2; ninguna → 1; error de BD (`None`) → 409 `ERROR_BD_CATALOGO` **antes** de publicar o escribir. `valores` añade `tipoActividad`.
-   - `_obtener_wo_tk` (solo respaldo) usa `dtbOptimus`, que **lanza excepción**. La simulación se llama fuera del `try` (741) → HTTP 500 **antes** de escribir [C].
+   - `_obtener_wo_tk` (solo respaldo) usa `dtbOptimus`, que **lanza excepción**. La simulación se llama fuera del `try` (819) → HTTP 500 **antes** de escribir [C].
 3. Comprueba los flags.
 4. SELECT de existencia **exacto** (numOp, recurso, actividad, username, topic). Un error de BD también se trata como "no existe" (bloquea, seguro).
 5. Publica el paro.
@@ -193,7 +193,7 @@ En Optimus no existen las actividades COMIDA/MANTO/… → `wo_number=0, tk_id=0
    (v20.27, `_construir_query_agregado_final`; `15-adr-cantidadreal.md` D-5, D-6, D-11, D-15) Solo filas de operario de la clave con recurso, sin `F` anteriores; en un improductivo, solo su evento. Hasta v20.26 sumaba todas las filas de numOp+actividad, `F` incluidas (R-13).
    (v20.24) Después, `SELECT SUM(pliegosIncorrectos) … WHERE actividad, numOp, recurso (v20.27) AND (estado IS NULL OR estado <> 'F')`: suma solo filas de operario, de todos los ciclos. Si falla o no hay valores → `NULL`. Semántica completa de la fila `F`: `10-decisiones-pendientes.md` §3.4.
    Seguido de `INSERT (…, username='SMARTFACTORY', estado='F', …, tipoActividad, pliegosIncorrectos)`; (v20.28) `tipoActividad` es el mismo valor de la fila del operario.
-   - Si ese SELECT falla (`None`), la fila `F` **se inserta igualmente** con la cantidad y los tiempos del operario actual (`cierres_service.py:884-888`) [C] (E2). Ver `05-cantidadreal.md`.
+   - Si ese SELECT falla (`None`), la fila `F` **se inserta igualmente** con la cantidad y los tiempos del operario actual (`cierres_service.py:957-961`) [C] (E2). Ver `05-cantidadreal.md`.
    - Antes, en el paso 2, un error de MySQL en las lecturas de `datossensados` o de la suma de MT se convierte en 0 sin aviso y el cierre continúa (E1, `05-cantidadreal.md`).
 8. DELETE `datossensados WHERE numOp, actividad, mac`.
 9. DELETE `marcajeactivo WHERE numOp, actividad, username` (**sin recurso ni topic**).
@@ -232,7 +232,7 @@ En Optimus no existen las actividades COMIDA/MANTO/… → `wo_number=0, tk_id=0
 
 ### 5.2 Pausa por actividad improductiva (v20.22) [C]
 
-`app.js:478-593`, `cierres_service.py:497-501, 612-617`:
+`app.js:478-593`, `cierres_service.py:553-557, 692-697`:
 
 1. Botón *PAUSA POR ACTIVIDAD IMPRODUCTIVA* → exige `total_usuario`. (v20.27, D-14) Solo se muestra si el marcaje es **productivo**: la pausa es un MD de la actividad productiva.
 2. Cierre **MD forzado** con `pausa_improductiva=true` → el INSERT lleva `variable01 = 1`.
@@ -260,7 +260,7 @@ En Optimus no existen las actividades COMIDA/MANTO/… → `wo_number=0, tk_id=0
 1. **No publica MQTT**: el ESP sigue contando.
 2. INSERT `estado='MT'`.
 3. **Borra `datossensados` de numOp+actividad+mac** y borra `marcajeactivo`.
-4. Devuelve `relevo_pendiente` (`cierres_service.py:926-946`). (2026-11-24) Lleva `wo_number`, `tk_id`, `estadoResolucion` y `tituloOt` de `valores` y ya no `num_ot`. La UI (`construirRelevoPendienteDesdeCierre`) copia esos 4 campos de `datos.valores`.
+4. Devuelve `relevo_pendiente` (`cierres_service.py:999-1019`). (2026-11-24) Lleva `wo_number`, `tk_id`, `estadoResolucion` y `tituloOt` de `valores` y ya no `num_ot`. La UI (`construirRelevoPendienteDesdeCierre`) copia esos 4 campos de `datos.valores`.
 5. La UI lo guarda **solo** en la variable JS `relevoMtPendiente` (`app.js:898-901`) y muestra el panel.
 6. El siguiente operario que se identifica **en esa misma pestaña** dispara `iniciarRelevoMtAutomatico({confirmar:false})` (`app.js:270-283`, `925-975`).
 7. Se llama a `POST /iniciar-relevo-mt-real` → `iniciar_relevo_mt_real_bd` (664-748).
@@ -274,7 +274,7 @@ En Optimus no existen las actividades COMIDA/MANTO/… → `wo_number=0, tk_id=0
 
 ### Esperado
 
-- "Reporte parcial sin detener máquina… Solicitar identificación inmediata del siguiente operario. No se publica MQTT de paro" (`cierres_service.py:661-662`; README_V18) [C, declarado].
+- "Reporte parcial sin detener máquina… Solicitar identificación inmediata del siguiente operario. No se publica MQTT de paro" (`cierres_service.py:739`; README_V18) [C, declarado].
 
 ### Problemas
 
