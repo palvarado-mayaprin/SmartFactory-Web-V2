@@ -8,26 +8,26 @@ No se repite lo ya decidido o planificado; se enlaza (C-10):
 - P-09 (`OR recursoalternativo`: sin colisiones hoy, Q-26) y el despliegue de v20.27 en producción (P-32).
 - Recomendaciones M-01…M-15 de `docs/ai/10-decisiones-pendientes.md` §2, citadas donde aplican.
 
-## 1. Correcciones críticas (riesgo de pérdida o corrupción)
+## 1. Correcciones prioritarias (no hay hallazgos críticos, `06` §4)
 
-### PR-01 · Inventariar y retirar el escritor PyQt (AM-16, AM-21; R-08, R-41)
+### PR-01 · Inventariar y, si procede, retirar el escritor externo (AM-16, AM-21; R-41)
 
 | Campo | Contenido |
 |---|---|
-| Situación actual | Un cliente PyQt escribe en `datossensados`, `mensajes_mqtt` y `detecciontiempoimproductivo` y su interfaz puede abrir y cerrar marcajes |
-| Situación propuesta | 1) Confirmar con Q-35 y la lista de clientes del broker qué equipo lo ejecuta y qué versión. 2) Decidir si `detecciontiempoimproductivo` tiene algún uso (P-02). 3) Apagar el cliente PyQt o dejarlo sin escritura; la web queda como único escritor |
-| Componentes | Ninguno de la web. Equipo y app PyQt |
-| Tablas | Dejan de crecer `detecciontiempoimproductivo` y los duplicados de `datossensados`. Sin cambios de estructura |
-| Riesgos | Que alguien dependa de `detecciontiempoimproductivo` o de las alertas de LBE de PyQt; perder esa función sin sustituto |
-| Compatibilidad | Total con la web; requiere aprobación (afecta a un cliente MQTT) |
-| Beneficio | Una sola lógica de escritura; fin de R-08; elimina la vía principal de AM-21 |
+| Situación actual | Un proceso no inventariado escribe hoy `detecciontiempoimproductivo` (Q-07, Q-38) [C]; que sea un cliente PyQt es [I] y su versión y equipo, [?]. No deja rastro en `datossensados` ni en `resumenmarcajes` (Q-32, Q-35). El código PyQt conocido también publica `-CONFIG` a los ESP (`../src/servicios/mqtt_conexion.py:247`) |
+| Situación propuesta | 1) Identificar el equipo y el programa con la lista de clientes del broker y las conexiones a la BD (P-02). 2) Decidir si `detecciontiempoimproductivo` tiene algún uso. 3) Si no lo tiene, apagarlo o dejarlo sin escritura en la BD ni publicación en MQTT; la web queda como único escritor |
+| Componentes | Ninguno de la web. Equipo y programa externo (app PyQt [I]) |
+| Tablas | Deja de crecer `detecciontiempoimproductivo`. Sin cambios de estructura |
+| Riesgos | Que alguien dependa de `detecciontiempoimproductivo` o de las alertas de LBE del código PyQt [I]; perder esa función sin sustituto |
+| Compatibilidad | Total con la web; **requiere aprobación** (afecta a un cliente MQTT que publica a los ESP) |
+| Beneficio | Escritores conocidos de la BD y del broker; 1,3 GB menos; cierra una vía posible de AM-21. No resuelve R-08 ni el residuo de AM-09 (Q-32) |
 
 ### PR-02 · Diagnosticar los FINAL sin `F` y hacer visible el fallo (AM-18; R-01)
 
 | Campo | Contenido |
 |---|---|
-| Situación actual | 36 FINAL sin `F` en la etapa web; el INSERT de la `F` no se comprueba |
-| Situación propuesta | 1) Ejecutar Q-33 y clasificar los casos (PyQt, manuales, fallo). 2) Si hay fallos de la web: comprobar el resultado del INSERT `F` y registrarlo (M-02, M-03) como primer paso del proyecto de cierres pendientes (D-12), sin cambiar el cálculo |
+| Situación actual | 36 FINAL sin `F` en la etapa web, todos improductivos con `F` anterior (Q-33): desbordamiento `int` de la `F` acumulada de v20.25 (`06` AM-18, Q-39). El INSERT de la `F` no se comprueba |
+| Situación propuesta | 1) Tras desplegar v20.27 (D-11 elimina el desbordamiento hacia delante), comprobar con Q-33 que no aparecen FINAL sin `F` nuevos. 2) Comprobar el resultado del INSERT `F` y registrarlo (M-02, M-03) como primer paso del proyecto de cierres pendientes (D-12), sin cambiar el cálculo. Las `F` históricas afectadas no se reescriben (D-8) |
 | Componentes | `services/cierres_service.py` (paso del INSERT `F`); pruebas |
 | Tablas | Ninguna cambia de estructura |
 | Riesgos | Bajo; el diseño del reintento es de D-12 |
@@ -40,8 +40,8 @@ No se repite lo ya decidido o planificado; se enlaza (C-10):
 
 | Campo | Contenido |
 |---|---|
-| Situación actual | ~11 M filas sin marcaje; pueden alargar la duración de cierres posteriores de la misma clave |
-| Situación propuesta | 1) Medir con Q-32 (causas) y Q-34 (duraciones anómalas). 2) Pablo, fuera de turno y por lotes, borra filas **sin marcaje abierto que las reclame** y anteriores a un umbral acordado, tras un `SELECT COUNT(*)` con el mismo `WHERE` y una copia. 3) Para que no vuelva: decidir qué hacer con DATOS sin marcaje (descartar, o guardarlos solo en `mensajes_mqtt`), con P-01 y M-13 |
+| Situación actual | ~11,1 M filas sin marcaje: 87,9 % `numOp = 100`, que no entra en ningún cierre; 12 % (~1,35 M) con otra OP, que puede alargar el siguiente cierre de su clave + MAC (Q-32) |
+| Situación propuesta | 1) **Primero `numOp = 100`**: purga independiente de PyQt (PR-01) y de cualquier cierre, porque ningún DELETE ni cálculo las usa (`services/cierres_service.py:692-695`); fecharlas antes con Q-41. 2) Después el resto: Pablo, fuera de turno y por lotes, borra filas **sin marcaje abierto que las reclame** y anteriores a un umbral acordado, tras un `SELECT COUNT(*)` con el mismo `WHERE` y una copia. 3) Para que no vuelva: decidir qué hacer con DATOS sin marcaje (descartar, o guardarlos solo en `mensajes_mqtt`), con P-01 y M-13 |
 | Componentes | Ninguno para la purga; `services/mqtt_persistencia_simulada_service.py` para la prevención |
 | Tablas | `datossensados` (datos, no estructura) |
 | Riesgos | Borrar lecturas de un marcaje abierto o de un relevo en curso: el `WHERE` debe excluir todas las claves de `marcajeactivo` y lo reciente |
@@ -53,7 +53,7 @@ No se repite lo ya decidido o planificado; se enlaza (C-10):
 | Campo | Contenido |
 |---|---|
 | Situación actual | La exclusión entre aperturas y cierres depende de que haya un solo backend (serializa por construcción, AM-02) y ningún otro escritor |
-| Situación propuesta | Documentar en `docs/ai/08` que solo puede haber una instancia del backend con escritura y ningún cliente PyQt (PR-01); comprobarlo al desplegar. A futuro, `UNIQUE` en `marcajeactivo` (`username`; `topic`) tras verificar con Q-17 que no hay duplicados |
+| Situación propuesta | Documentar en `docs/ai/08` que solo puede haber una instancia del backend con escritura y ningún escritor externo (PR-01); comprobarlo al desplegar. A futuro, `UNIQUE` en `marcajeactivo` (`username`; `topic`) tras verificar con Q-17 que no hay duplicados |
 | Componentes | Documentación de despliegue; a futuro, migración y manejo del error de clave duplicada en la apertura |
 | Tablas | `marcajeactivo` solo en la parte futura |
 | Riesgos | La parte futura cambia la estructura y convierte una carrera en un 409 que la UI debe explicar |
@@ -130,7 +130,7 @@ Ya propuestas y vigentes: M-07 (credenciales, R-14), M-08 (SQL parametrizado, R-
 
 ## 5. Mejoras futuras
 
-- M-09 (`UNIQUE` en `datossensados.idmensaje`): esperar a PR-01 y a Q-36; con la resolución de segundo heredaría AM-10.
+- M-09 (`UNIQUE` en `datossensados.idmensaje`): esperar a Q-36 y a saber el origen de los duplicados de R-08 (no es el escritor de AM-16, Q-32); con la resolución de segundo heredaría AM-10.
 - `idmensaje` con más resolución o con un número de secuencia del ESP (AM-10, P-01).
 - Rotación de logs (M-06, R-24).
 
@@ -138,11 +138,11 @@ Ya propuestas y vigentes: M-07 (credenciales, R-14), M-08 (SQL parametrizado, R-
 
 | Orden | Qué | Por qué primero | Depende de |
 |---|---|---|---|
-| 1 | Q-32…Q-36 (solo lectura) | Dan el tamaño real de AM-09, AM-16, AM-18 y AM-10 sin tocar nada | — |
-| 2 | PR-01 (retirar PyQt) | Elimina un escritor no controlado antes de cualquier limpieza | Q-35, P-02 |
-| 3 | Desplegar v20.27 (P-32) | Corrige R-02, R-12, R-13 en producción; ya aprobado | Pruebas en verde |
-| 4 | PR-02 (FINAL sin `F`) | Diagnóstico barato; la parte de código encaja con D-12 | Q-33 |
-| 5 | PR-03 (purga de `datossensados`) | Reduce el residuo cuando ya no se genera desde PyQt | PR-01, Q-32, Q-34 |
+| 1 | Consultas pendientes (Q-41 y las que queden; solo lectura) | Fechan el residuo `numOp = 100` y cierran lo que sigue [?] sin tocar nada | — |
+| 2 | Desplegar v20.27 (P-32) | Corrige R-02, R-12, R-13 en producción y elimina hacia delante el desbordamiento de la `F` improductiva (AM-18, D-11); ya aprobado | Pruebas en verde |
+| 3 | PR-02 (FINAL sin `F`) | Confirma que no aparecen nuevos y hace visible el fallo; la parte de código encaja con D-12 | v20.27 desplegada |
+| 4 | PR-03 (purga de `datossensados`), primero `numOp = 100` | El 87,9 % del residuo no afecta a ningún cierre y no depende de PR-01 | Q-41 para la primera parte; P-01/M-13 para la prevención |
+| 5 | PR-01 (escritor externo) | Inventaría un escritor no controlado de la BD y quizá del broker | P-02 |
 | 6 | v20.28 / v20.29 (ADR `16`) | Ya planificadas; incluyen AM-03 | `catalogo` creado |
 | 7 | PR-04 y PR-09 (documentales) | Fijan la regla de un solo escritor | PR-01 |
 | 8 | PR-06 (retención de `mensajes_mqtt`) | Necesita saber quién lee la tabla | P-35 |

@@ -2,10 +2,10 @@
 
 Radiografía técnica y funcional del marcaje en SmartFactory Web, desde la identificación del operario hasta la consolidación en `resumenmarcajes`, con los hallazgos y las propuestas. Responde al requerimiento de Pablo del 2026-12-14 (copia de trabajo en `.trabajo-ia/auditoria-marcajes/REQUERIMIENTO.md`, fuera de Git).
 
-- **Base**: commit `863e894` (v20.27.0). Todas las referencias `archivo:línea` son de ese commit.
-- **Evidencia SQL**: consultas de solo lectura que ejecutó Pablo el 2026-12-14, citadas como `Q-nn` (`.trabajo-ia/auditoria-marcajes/consultas_auditoria.sql` y `consultas_complementarias.sql`; resultados fuera de Git). Q-32…Q-36 están **pendientes** de ejecutar.
+- **Base**: commit `863e894` (v20.27.0). Todas las referencias `archivo:línea` son de ese commit, salvo las de v20.25, con prefijo `c177758:`, y las de `../src` y `../smartFactoryWeb`, del disco.
+- **Evidencia SQL**: consultas de solo lectura que ejecutó Pablo el 2026-12-14, citadas como `Q-nn` (`.trabajo-ia/auditoria-marcajes/consultas_auditoria.sql` y `consultas_complementarias.sql`; resultados fuera de Git). Q-32…Q-40 ejecutadas; Q-41 (fecha del residuo `numOp = 100`) **pendiente**.
 - **Ubicación**: `docs/ai/auditoria/` en vez de `docs/auditoria-marcajes/` (C-1, confirmada por Pablo el 2026-12-14).
-- **Estado**: fases A (documentos 01-05) y B (06-07) terminadas; la fase C (revisión independiente de los hallazgos de `06` §5) queda pendiente. La carpeta se cierra con el commit de la fase B.
+- **Estado**: fases A (01-05) y B (06-07) terminadas; la revisión C dio **NO APTA** (N-1…N-8) y la fase B2 aplicó sus correcciones (C-11: carpeta reabierta). La carpeta se cierra cuando la re-revisión (fase C2) dé APTA.
 
 ## Índice
 
@@ -16,7 +16,7 @@ Radiografía técnica y funcional del marcaje en SmartFactory Web, desde la iden
 | [03-mapeo-base-datos.md](03-mapeo-base-datos.md) | Inventario con DDL real, campos, relaciones lógicas, índices y planes, redundancias, huérfanos medidos, SQL de escritura, volúmenes | §4 |
 | [04-consolidacion-informacion.md](04-consolidacion-informacion.md) | `cantidadreal`, fila `F`, duración, producción frente a improductividad, correcciones posteriores, consumidores | §3.4 |
 | [05-diagramas.md](05-diagramas.md) | 5 diagramas Mermaid: arquitectura, secuencia, persistencia, ER, consolidación | §5 |
-| [06-hallazgos-auditoria.md](06-hallazgos-auditoria.md) | 14 hallazgos AM-xx (1 alto, 5 medios, 8 bajos), 7 descartados, cobertura de las seis categorías, lista para la fase C | §6 |
+| [06-hallazgos-auditoria.md](06-hallazgos-auditoria.md) | 14 hallazgos AM-xx (ningún crítico ni alto, 6 medios, 8 bajos), 7 descartados, cobertura de las seis categorías, lista para la re-revisión | §6 |
 | [07-propuestas-mejora.md](07-propuestas-mejora.md) | Propuestas PR-01…PR-09 (no aprobadas) y orden recomendado | §7 |
 
 ## Cómo navegar
@@ -31,14 +31,14 @@ Radiografía técnica y funcional del marcaje en SmartFactory Web, desde la iden
 ## Respuestas al criterio de finalización (req. §10)
 
 1. **Inicio**: el operario se identifica (huella o código, Optimus `staf`) y elige OP, recurso y actividad; el servidor resuelve la OT, valida, hace `INSERT` en `marcajeactivo` y **después** publica el inicio al ESP (`02` F-01…F-07).
-2. **Componentes**: navegador, backend FastAPI (un proceso con memoria y WebSockets), servicio local de huella, broker MQTT y ESP, MySQL `smartfactory` y Optimus; fuera de la web, una app PyQt que sigue escribiendo (`01`).
+2. **Componentes**: navegador, backend FastAPI (un proceso con memoria y WebSockets), servicio local de huella, broker MQTT y ESP, MySQL `smartfactory` y Optimus; fuera de la web, un escritor externo activo de `detecciontiempoimproductivo`, probablemente la app PyQt [I], sin rastro en las tablas del marcaje (`01`, AM-16).
 3. **Información y almacenamiento**: `marcajeactivo` (abierto), `datossensados` y `mensajes_mqtt` (lecturas), `resumenmarcajes` (cierres y `F`), logs; relaciones solo lógicas, sin FK (`03`).
 4. **Durante**: solo se guardan lecturas del ESP; nada se calcula hasta el cierre (`02` F-08).
 5. **Cierre**: publica el paro (FINAL/MD), inserta la fila del operario y, en FINAL, la `F`; borra lecturas y marcaje; sin transacción (`02` F-10, F-11).
 6. **Cálculo**: `cantidadreal` = último contador − MT del ciclo; `F` = suma de las filas de operario de la clave; duración = ventana de lecturas del sensor (`04` §4).
 7. **Después**: nada actualiza por código; hay correcciones manuales; sin triggers ni eventos; los consumidores de la `F` no están identificados (P-05) (`04` §5-§6).
-8. **Riesgos principales**: escritor PyQt activo (AM-16), cierre no atómico (R-01, AM-18), residuo de lecturas (AM-09), crecimiento de `mensajes_mqtt` (AM-17), sin autenticación (R-05) (`06`).
-9. **Mejoras**: medir con Q-32…Q-36, retirar PyQt, desplegar v20.27, diagnosticar los FINAL sin `F` y purgar con control (`07` §6).
+8. **Riesgos principales** (ninguno crítico ni alto): cierre no atómico con FINAL sin `F` por desbordamiento de la `F` improductiva de v20.25 (R-01, AM-18), residuo de lecturas, 87,9 % `numOp = 100` sin efecto en los cierres (AM-09), crecimiento de `mensajes_mqtt` (AM-17), escritor externo no inventariado (AM-16), sin autenticación (R-05) (`06`).
+9. **Mejoras**: completar las consultas pendientes (Q-41), desplegar v20.27 (elimina el desbordamiento hacia delante), hacer visible el fallo del INSERT `F` (PR-02), purgar con control empezando por `numOp = 100` (PR-03) e inventariar el escritor externo (PR-01) (`07` §6).
 
 ## Convenciones
 

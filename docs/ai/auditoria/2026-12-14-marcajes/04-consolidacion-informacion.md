@@ -85,7 +85,7 @@ Referencias: `services/cierres_service.py:49-86`, `931-972`.
 | Hora de apertura | **No se persiste**; la memoria la reinicia en cada sincronización | `services/persistencia_marcajes_service.py:58` |
 | "Tiempo efectivo" | **No existe** un cálculo distinto de `duracion` en el código | — |
 
-Consecuencias del mecanismo [C]: sin lecturas DATOS la duración es 0 aunque el marcaje haya estado abierto horas; tras un MT se borran las lecturas, así que el siguiente marcaje mide desde la primera lectura posterior; las paradas sin lecturas dentro del ciclo cuentan como tiempo.
+Consecuencias del mecanismo [C]: sin lecturas DATOS la duración es 0 aunque el marcaje haya estado abierto horas; tras un MT se borran las lecturas, así que el siguiente marcaje mide desde la primera lectura posterior; las paradas sin lecturas dentro del ciclo cuentan como tiempo; las lecturas residuales de la misma clave + MAC adelantan el `MIN` del cierre **siguiente** de esa clave, que después las borra (`06` AM-09: solo el 12 % del residuo, sin `numOp = 100`, Q-32; magnitud [I], Q-34).
 
 ### 4.4 Producción e improductividad [C]
 
@@ -115,7 +115,7 @@ Relación entre ambos en los datos [C]:
 | Migración `migraciones/2026-12-09_catalogo_tipo_actividad.sql` | Crea `catalogo` e inserta 4 motivos; **pendiente** | C (script) |
 | Cierres posteriores de la misma clave | No modifican filas antiguas, pero **las leen**: la ΣMT y la `F` dependen del histórico, incluidas las correcciones manuales (R-35) | C |
 | Filas `F` antiguas | No se recalculan; la nueva `F` sustituye a la anterior como "total" (D-5, D-9) | C |
-| App PyQt (interfaz de marcajes) | Inserta filas nuevas (operario sin `duracion` ni `totalUsuario`; `F` aparte); no actualiza filas existentes en el código revisado | C (código) / ? (uso actual: Q-35) |
+| App PyQt (interfaz de marcajes) | Inserta filas nuevas (operario sin `duracion` ni `totalUsuario`; `F` aparte); no actualiza filas existentes en el código revisado | C (código) / ? (uso actual): Q-35 no encuentra filas con su formato desde 2026-09-07 |
 | Procesos externos (ERP, informes) | No modifican: `enviado`, `usuarioFinalizacion`, `produccionUnidad` siempre `NULL` (Q-25); sin triggers ni eventos (Q-10, Q-11b). Si leen, [?] (P-05) | C (no escriben esas columnas) / ? (lectura) |
 
 ## 6. Consumidores de la información
@@ -129,7 +129,7 @@ Relación entre ambos en los datos [C]:
 | Reportes e indicadores | **No hay ninguno en el repositorio** | C |
 | Consumidores de la `F` | Toman la última `F` por OP + actividad + máquina (D-9, D-15); qué proceso es, [?] | ? (P-05) |
 | Columna `enviado` | Nadie la escribe: 0 filas con valor (Q-25). Ningún proceso marca las filas como exportadas | C |
-| Integridad del total | 66 filas FINAL sin `F` posterior (Q-19; 36 desde 2026-09): para esas claves, la última `F` no incluye el último cierre. Causa [?] (Q-33) | C (dato) / ? (causa) |
+| Integridad del total | 66 filas FINAL sin `F` posterior (Q-19; 36 desde 2026-09): para esas claves, la última `F` no incluye el último cierre. Los 36 son improductivos con `F` anterior (Q-33): la `F` acumulada de v20.25 (`c177758:services/cierres_service.py:869-875`) supera el límite `int` y el INSERT falla sin comprobarse (`:914`; Q-06, Q-24, Q-39). v20.27 lo elimina hacia delante (D-11); las `F` históricas quedan bajo D-8. Los 30 anteriores a la web: causa [?] | C (dato y causa de los 36, C-13) / ? (los 30) |
 
 ## 7. ¿Se puede modificar la información histórica tras el cierre?
 

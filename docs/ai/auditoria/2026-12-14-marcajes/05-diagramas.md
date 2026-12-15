@@ -22,7 +22,7 @@ flowchart LR
     SFD[("MySQL smartfactory")]
     OPD[("MySQL Optimus, solo lectura")]
     LOG["Ficheros logs"]
-    PYQ["App PyQt, cliente MQTT propio (externo, equipo no verificable)"]
+    PYQ["Escritor externo, app PyQt inferida (equipo y version no verificables)"]
 
     NAV -- "HTTP JSON" --> API
     NAV -- "HTTP" --> HUE
@@ -43,7 +43,7 @@ flowchart LR
     SRV --> LOG
     PER --> LOG
     BRK -- "DATOS" --> PYQ
-    PYQ -- "INSERT datossensados, mensajes_mqtt y otras" --> SFD
+    PYQ -- "INSERT detecciontiempoimproductivo" --> SFD
 ```
 
 ## 2. Ciclo de vida de un marcaje (apertura y los tres cierres)

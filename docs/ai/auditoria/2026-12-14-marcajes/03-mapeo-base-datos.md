@@ -13,10 +13,10 @@ Fuentes de esquema (fase B):
 
 | Tabla | Propósito | Tipo | Identificador | Relaciones | Escrituras | Lecturas | Ciclo de vida |
 |---|---|---|---|---|---|---|---|
-| `marcajeactivo` | Marcajes abiertos ahora | Operativa (estado) | PK `idRelacion int AI` + `UNIQUE` sobre la misma columna; **ninguna otra clave** (Q-01). Clave lógica: `username` (un marcaje por operario), `recurso`/`topic` (uno por máquina); el cierre identifica la fila por `numOp+recurso+actividad+username+topic` y borra por `numOp+actividad+username` | Lógicas: `topic = macdirectorio.mac + '-OP'`; `numOp+actividad+mac` ↔ `datossensados`; se copia a `resumenmarcajes` | INSERT apertura (`services/persistencia_marcajes_service.py:305`, `461`); DELETE cierre (`services/cierres_service.py:979`); DELETE heredado (`services/persistencia_marcajes_service.py:605`). También la interfaz PyQt (§1.3) | V1, V3, V6, V7, identificación, sincronización, OT fijada, existencia (§4) | INSERT al abrir → **nunca UPDATE** → DELETE al cerrar [C]. 5 filas el 2026-12-14, sin duplicados (Q-17) |
+| `marcajeactivo` | Marcajes abiertos ahora | Operativa (estado) | PK `idRelacion int AI` + `UNIQUE` sobre la misma columna; **ninguna otra clave** (Q-01). Clave lógica: `username` (un marcaje por operario), `recurso`/`topic` (uno por máquina); el cierre identifica la fila por `numOp+recurso+actividad+username+topic` y borra por `numOp+actividad+username` | Lógicas: `topic = macdirectorio.mac + '-OP'`; `numOp+actividad+mac` ↔ `datossensados`; se copia a `resumenmarcajes` | INSERT apertura (`services/persistencia_marcajes_service.py:305`, `461`); DELETE cierre (`services/cierres_service.py:979`); DELETE heredado (`services/persistencia_marcajes_service.py:605`). El código de la interfaz PyQt también la escribe; uso actual [?] (Q-35 no encuentra resúmenes con su formato desde 2026-09-07) | V1, V3, V6, V7, identificación, sincronización, OT fijada, existencia (§4) | INSERT al abrir → **nunca UPDATE** → DELETE al cerrar [C]. 5 filas el 2026-12-14, sin duplicados (Q-17) |
 | `resumenmarcajes` | Resultado contable de cada cierre y agregado `F` | Histórica / consolidación | `idrelacion int AI` PK + `UNIQUE` duplicado (Q-06) | Sin FK (Q-09). Lógicas: `numOp`→`job200.j_number`, `wo_number`→`wo`, `tk_id`→`wo_task200`, `username`→`staf.staf_code` (salvo `'SMARTFACTORY'`), `recurso`→`act.act_cc`; la `F` agrega las filas de operario de su clave | INSERT operario (`services/cierres_service.py:908`), INSERT `F` (`971`). Fuera del código: interfaz PyQt (§1.3), correcciones manuales (P-11, D-8), migración de `tipoActividad` (pendiente) | ΣMT, agregado `F`, suma de pliegos, último resumen (retorno), diagnóstico; consumidores externos [?] (P-05) | Solo se añade desde el código. Ids 457…10 855, 10 397 filas, 2 huecos (Q-15) |
-| `datossensados` | Lecturas del sensor del ciclo en curso | Temporal operativa | PK `idrelacion int AI` + `UNIQUE` duplicado; `idmensaje varchar(100)` **sin** `UNIQUE` (Q-02) | Lógica: `numOp+actividad+mac` ↔ marcaje; `mac` ↔ `macdirectorio` | INSERT IGNORE por mensaje (`services/mqtt_persistencia_simulada_service.py:333`); DELETE en todo cierre (`services/cierres_service.py:975`). También PyQt, con `INSERT` sin `idmensaje` (§1.3) | Cierre: cantidad y tiempos (`services/cierres_service.py:198-247`); diagnóstico (`435-442`) | Debería vaciarse al cerrar cada clave + MAC; **tiene ~11 M filas con 5 marcajes abiertos** (Q-07, Q-16b, §5) |
-| `mensajes_mqtt` | Histórico de mensajes DATOS (incluido `numOp=100`) | Histórica / auditoría | PK `idmensaje varchar(45)` = `"{mac} {fecha} {tiempo}"`; `idrelacion int AI` con `UNIQUE` (Q-03) | `mac` ↔ `macdirectorio` | INSERT IGNORE por mensaje (`services/mqtt_persistencia_simulada_service.py:324`); también PyQt (§1.3) | Último `cantpliegos` por MAC para el conglomerado (`120-126`) | Crece sin borrado: ~42 M filas, ~7 M al mes (§5) |
+| `datossensados` | Lecturas del sensor del ciclo en curso | Temporal operativa | PK `idrelacion int AI` + `UNIQUE` duplicado; `idmensaje varchar(100)` **sin** `UNIQUE` (Q-02) | Lógica: `numOp+actividad+mac` ↔ marcaje; `mac` ↔ `macdirectorio` | INSERT IGNORE por mensaje (`services/mqtt_persistencia_simulada_service.py:333`); DELETE en todo cierre (`services/cierres_service.py:975`). El código PyQt conocido inserta sin `idmensaje`, y no hay ninguna fila así (Q-32): hoy no escribe aquí | Cierre: cantidad y tiempos (`services/cierres_service.py:198-247`); diagnóstico (`435-442`) | Debería vaciarse al cerrar cada clave + MAC; **tiene ~11 M filas con 5 marcajes abiertos** (Q-07, Q-16b, §5) |
+| `mensajes_mqtt` | Histórico de mensajes DATOS (incluido `numOp=100`) | Histórica / auditoría | PK `idmensaje varchar(45)` = `"{mac} {fecha} {tiempo}"`; `idrelacion int AI` con `UNIQUE` (Q-03) | `mac` ↔ `macdirectorio` | INSERT IGNORE por mensaje (`services/mqtt_persistencia_simulada_service.py:324`); un segundo escritor es posible y no está confirmado (§5, Q-40) [?] | Último `cantpliegos` por MAC para el conglomerado (`120-126`) | Crece sin borrado: ~42 M filas, ~6-7 M ids y ~3,8 M filas al mes (§5) |
 | `macdirectorio` | Recurso ↔ MAC del sensor | Maestra / configuración | PK `mac varchar(12)` + `UNIQUE` duplicado; `recurso` **sin** `UNIQUE` (Q-04) | `recurso` y `recursoalternativo` ↔ centro de costo; `mac` → topics | **Ninguna** en el código [C]; mantenimiento manual [?] | V2 (`services/marcajes_service.py:28-34`); recursos improductivos (`services/ordenes_service.py:64-68`); suscripciones (`services/mqtt_service.py:81`) | 9 filas; `recursoalternativo` existe y sin colisiones con otro `recurso` (Q-04, Q-26). Columna `banderaactivo` que el código no usa |
 | `superusuarios` | Usuarios elevados | Maestra / seguridad | PK `idUsuario` + `UNIQUE` duplicado (Q-08) | Referenciada por `relacionalsurecurso` (única FK del esquema, Q-09) | Ninguna | `auth_service::validar_usuario_elevado` | 9 columnas; la 9.ª (`fila[8]`) es `tipousuario`; `password varchar(50)` (Q-05) |
 | `catalogo` | Motivos improductivos (`ACTIVIDAD_IMPRODUCTIVA`) | Maestra (prevista) | `idcatalogo` PK, `UNIQUE (tipoCatalogo, codigo)` | `codigo` ↔ `actividad` de la OP `12345` | Migración `migraciones/2026-12-09_catalogo_tipo_actividad.sql` | Prevista en v20.28/v20.29 (`docs/ai/16-adr-tipo-actividad.md`) | **No existe** el 2026-12-14 (Q-14) [C] |
@@ -37,8 +37,8 @@ Fuentes de esquema (fase B):
 
 | Tabla | Filas / tamaño | Última escritura | Quién la escribe | Nivel |
 |---|---|---|---|---|
-| `detecciontiempoimproductivo` | 26,7 M / 1,3 GB, solo PK (Q-08, Q-28) | 2026-12-14 | App PyQt: `deteccionTiempoImproductivo` de `../src/servicios/mqtt_conexion.py` y de la copia `../smartFactoryWeb/servicios/mqtt_conexion.py` (una fila por mensaje DATOS repetido). Ningún otro código de la máquina la nombra | C (escrita hoy) / I fuerte (autor) |
-| `historico_mensajes_mqtt` | 1 274 filas / 0,5 GB (`labels_json`, `valores_json`); `UNIQUE (mac, fecha)` (Q-29) | 2026-12-14 | No identificado: ningún código de la máquina la nombra; tiene columna `fuente` | ? |
+| `detecciontiempoimproductivo` | 26,7 M / 1,3 GB, solo PK (Q-08, Q-28) | 2026-12-14; últimas ~200 000 filas del 2026-12-11 al 2026-12-14, seis máquinas (Q-38) | Escritor externo activo (AM-16). En esta máquina solo la escribe `deteccionTiempoImproductivo` de `../src/servicios/mqtt_conexion.py` y de la copia `../smartFactoryWeb/servicios/mqtt_conexion.py` (una fila por mensaje DATOS repetido) | C (escrita hoy) / I (autor PyQt) / ? (equipo y versión) |
+| `historico_mensajes_mqtt` | 1 274 filas / 0,5 GB (`labels_json`, `valores_json`); `UNIQUE (mac, fecha)` (Q-29) | 2026-12-14 | Proceso Python diario según `fuente`: en este equipo hasta el 2026-07-04, en otro servidor desde el 2026-07-05 (Q-37). Ningún código de la máquina la nombra | C (`fuente`) / ? (código) |
 | `resumenmarcajestmp` | 130 filas; copia antigua de columnas de `resumenmarcajes`, sin PK (Q-30a) | Sin fecha (Q-07) | — | ? (restos) |
 | `usersfingerprints` | 41 filas; plantillas de huella (Q-30b) | Sin fecha | Formularios de enrolamiento C# de `../src/servicios/Enrollment` | I |
 | `recursoinfo`, `relacionalsurecurso`, `relacionalcomputadorarecursos` | 3-6 filas | Sin fecha | Configuración de la app PyQt (`../src/servicios/mqtt_conexion.py`, `../src/widgets/acciones_botones.py`) | I |
@@ -85,7 +85,7 @@ Las filas que escribe la interfaz PyQt llevan menos columnas: la del operario so
 
 | Campo | Origen | Uso |
 |---|---|---|
-| `idmensaje` | `"{mac} {fecha} {tiempo}"` (`services/mqtt_persistencia_simulada_service.py:300`) | En `mensajes_mqtt` es la **PK**: un segundo mensaje de la misma MAC en el mismo segundo se descarta por `INSERT IGNORE`. En `datossensados` no tiene `UNIQUE` (R-08) y PyQt lo deja `NULL` |
+| `idmensaje` | `"{mac} {fecha} {tiempo}"` (`services/mqtt_persistencia_simulada_service.py:300`) | En `mensajes_mqtt` es la **PK**: un segundo mensaje de la misma MAC en el mismo segundo se descarta por `INSERT IGNORE`. En `datossensados` no tiene `UNIQUE` (R-08); el código PyQt lo deja `NULL`, y no hay ninguna fila así (Q-32) |
 | `numOp` | Payload del ESP (`int` en ambas tablas) | Filtro del cierre (debe coincidir con `marcajeactivo`) |
 | `actividad` | Payload | Filtro del cierre |
 | `cantpliegos` | Contador del ESP | El **último** por `fechatiempo` es la base de `cantidadreal` |
@@ -132,7 +132,7 @@ La única FK del esquema es la de `relacionalsurecurso` hacia `superusuarios` y 
 
 ### 3.4 Campos redundantes [C]
 
-- `mensajes_mqtt` y `datossensados` guardan el mismo mensaje (salvo `numOp = 100`); con PyQt activo, `datossensados` lo recibe dos veces (§1.3, R-08).
+- `mensajes_mqtt` y `datossensados` guardan el mismo mensaje (salvo `numOp = 100`); el origen de los duplicados de `datossensados` (R-08) es [?]: no son del escritor de AM-16 (Q-32: 0 filas sin `idmensaje`).
 - `fecha` + `tiempo` + `fechatiempo` en ambas tablas; `mensajes_mqtt.fecha_dia` generada desde `fecha`.
 - `marcajeactivo.topic` es derivable de `macdirectorio`; `descrip`, `cantidad`, `tituloOt` son copias de Optimus.
 - `marcajeactivo.produccionUnidad` siempre `'UNIDAD'`; `resumenmarcajes.enviado`, `produccionUnidad`, `usuarioFinalizacion` siempre `NULL` (Q-25).
@@ -143,23 +143,23 @@ La única FK del esquema es la de `relacionalsurecurso` hacia `superusuarios` y 
 
 | Registro | Cómo | Medido el 2026-12-14 |
 |---|---|---|
-| `datossensados` sin marcaje | DATOS que no coinciden con ningún marcaje abierto: llegan tras un MT sin relevo (no hay paro), con otra `numOp`/`actividad`, o `numOp = 100` escritas por la versión de PyQt de `../src` (que no las omite); DELETE del cierre fallido (sin comprobar) | ~11,1 M filas sin marcaje que las reclame (Q-16): 34 615 de < 1 día, 185 697 de 1-7 días, el resto de > 7 días; desde 2026-05 (Q-16b). El reparto por causa es [?] (Q-32) |
+| `datossensados` sin marcaje | DATOS que no coinciden con ningún marcaje abierto: llegan tras un MT sin relevo (no hay paro), con otra `numOp`/`actividad`, o `numOp = 100`, que el cierre nunca borra (`services/cierres_service.py:692-695`) y que la web no inserta desde v20.18 (escritor anterior o no identificado [I]); DELETE del cierre fallido (sin comprobar) | ~11,1 M filas sin marcaje que las reclame (Q-16): 34 615 de < 1 día, 185 697 de 1-7 días, el resto de > 7 días; desde 2026-05 (Q-16b). Reparto (Q-32): 87,9 % `numOp = 100` (no entra en ningún cierre), 12,1 % con otra OP; fecha de las `numOp = 100`, [?] (Q-41) |
 | `marcajeactivo` sin dueño real | DELETE del cierre fallido; marcajes del endpoint heredado o de otra instancia | 5 abiertos, sin duplicados ni topics sin MAC (Q-17) |
-| Fila FINAL de operario sin `F` posterior | INSERT `F` sin comprobar (R-01); cierres de la interfaz PyQt; filas manuales (P-11) | **66** (Q-19): 30 entre 2025-05 y 2026-05 (antes de la web) y 36 desde 2026-09; causa [?] (Q-33) |
+| Fila FINAL de operario sin `F` posterior | INSERT `F` sin comprobar (R-01) que falla por desbordamiento `int` de la `F` improductiva acumulada de v20.25 (`06` AM-18); filas manuales (P-11) | **66** (Q-19): 30 entre 2025-05 y 2026-05 (antes de la web, causa [?]) y 36 desde 2026-09, todos improductivos con `F` anterior (Q-33); `F` de más de 1 000 M en los cuatro motivos (Q-39) [C] |
 | `mensajes_mqtt`/`marcajeactivo.topic` de una MAC dada de baja en `macdirectorio` | Sin FK ni limpieza | I (0 topics abiertos sin MAC, Q-17) |
 | `resumenmarcajes` con `numOp`, OT o usuario que ya no existen en Optimus | Copias sin FK | I |
 
 ### 3.6 Dependencias no evidentes
 
 1. `datossensados` se asocia al marcaje solo si el ESP envía la misma `numOp` y `actividad` que recibió en el inicio [I: depende del firmware, P-01].
-2. Las filas residuales de `datossensados` con la misma `numOp + actividad + mac` que un marcaje posterior **entran en su cierre**: `MIN(fechatiempo)` puede ser de días antes y la duración crece (`services/cierres_service.py:204-225`) [C mecanismo / ? magnitud, Q-34].
+2. Las filas residuales de `datossensados` con la misma `numOp + actividad + mac` que un marcaje posterior **entran en su cierre**: `MIN(fechatiempo)` puede ser de días antes y la duración crece (`services/cierres_service.py:204-225`) [C mecanismo / I magnitud, Q-34]. Solo el cierre **siguiente** de esa clave las absorbe y después las borra; las `numOp = 100` no entran en ninguno.
 3. ΣMT y `F` improductiva dependen del **orden de inserción** (`idrelacion`) y de filas de **otras** claves en el mismo recurso (frontera, D-10).
 4. Tiempos y duración dependen del **reloj del ESP**; el retorno ordena por ese reloj.
 5. La OT del resumen depende de que la fila de `marcajeactivo` coincida en 5 columnas, `topic` incluido; si no, se recalcula en Optimus.
 6. Las suscripciones MQTT dependen de `macdirectorio` **en el arranque**.
 7. Corregir a mano `resumenmarcajes` cambia los cierres posteriores (ΣMT, R-35) pero no las `F` ya escritas (R-36).
 8. `username` = `staf_code` en las tablas, `staf_name` en la respuesta de identificación.
-9. La app PyQt comparte `datossensados`, `mensajes_mqtt`, `marcajeactivo` y `resumenmarcajes` con la web, con su propia lógica (§1.3, P-02).
+9. Un escritor externo activo comparte la BD con la web: escribe `detecciontiempoimproductivo` y no deja rastro en las tablas del marcaje (§1.3, Q-32, Q-35, AM-16); que sea PyQt es [I] (P-02).
 
 ## 4. SQL que lee o escribe durante el marcaje
 
@@ -202,9 +202,9 @@ Todos los valores se insertan como texto entre comillas, también en columnas `i
 
 | Tabla | Filas (estimadas) | Datos | Índices | Crecimiento | Fuente |
 |---|---|---|---|---|---|
-| `mensajes_mqtt` | ~42,2 M | 6,0 GB | **15,5 GB** | ~7,1 M (sep), 6,8 M (oct), 6,1 M (nov) filas al mes; 2,6 M del 1 al 14 de diciembre | Q-07, Q-18b |
-| `detecciontiempoimproductivo` (PyQt) | ~26,7 M | 1,3 GB | — | AUTO_INCREMENT 28,6 M | Q-07 |
+| `mensajes_mqtt` | ~42,2 M | 6,0 GB | **15,5 GB** | Ids al mes (`AUTO_INCREMENT`, cota superior de las filas): ~7,1 M (sep), 6,8 M (oct), 6,1 M (nov); 2,6 M del 1 al 14 de diciembre. Filas reales en noviembre: 3 826 485, el 62,7 % de su delta de ids (Q-40); la diferencia puede ser un segundo escritor que repite mensajes (≈ 50 %) o descartes y huecos de la propia web [?] | Q-07, Q-18b, Q-40 |
+| `detecciontiempoimproductivo` (escritor externo, AM-16) | ~26,7 M | 1,3 GB | — | AUTO_INCREMENT 28,6 M | Q-07 |
 | `datossensados` | ~11,0 M | 1,8 GB | 0,7 GB | Residuo por mes: 1,5-2,9 M (may-ago), 1,2 M (sep), 0,3 M (oct), 0,9 M (nov), 0,4 M (dic, parcial); 5 840 con fecha cero. AUTO_INCREMENT 58 M | Q-07, Q-16b |
 | `resumenmarcajes` | 10 397 | 1,6 MB | 0,5 MB | ~550 filas al mes desde 2025-05 [I] | Q-07, Q-15 |
-| `historico_mensajes_mqtt` | 1 274 | 0,5 GB | — | Una fila por MAC y día | Q-07, Q-29 |
+| `historico_mensajes_mqtt` | 1 274 | 0,5 GB | — | Una fila por MAC y día; proceso Python diario (Q-37) | Q-07, Q-29, Q-37 |
 | `marcajeactivo` | 5 | — | — | AUTO_INCREMENT 7 291 | Q-01, Q-17 |
