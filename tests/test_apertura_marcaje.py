@@ -26,6 +26,7 @@ def op_elegible_con_una_ot(bd):
 @pytest.fixture
 def maquina_libre(bd):
     bd.responder(r"FROM smartfactory.macdirectorio", [(MAC,)])
+    bd.responder(r"FROM smartfactory\.catalogo", [(1,)])  # v20.29 (docs/ai/16 C-8): motivo activo del catálogo
     return bd
 
 

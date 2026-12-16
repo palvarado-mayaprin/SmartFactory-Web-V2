@@ -44,7 +44,7 @@ class PrepararMarcajeRequest(BaseModel):
     
     
 class PrepararMarcajeImproductivoRequest(BaseModel):
-    num_op: str = Field(..., min_length=1, description="Número de OP real/job")
+    num_op: str = Field(..., min_length=1, description="Ignorado desde v20.29: el servidor usa siempre OP_IMPRODUCTIVO (docs/ai/16 C-9). Se mantiene por compatibilidad")
     cantidad: str | int | float = Field(..., description="Cantidad cotizada")
     descripcion: str = Field(..., min_length=1, description="Descripción de la orden")
     recurso: str = Field(..., min_length=1, description="Centro de costo/recurso")

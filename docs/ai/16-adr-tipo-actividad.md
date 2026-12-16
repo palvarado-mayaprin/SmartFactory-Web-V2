@@ -1,8 +1,8 @@
 # 16 — ADR: `resumenmarcajes.tipoActividad` y catálogo genérico (fase 1)
 
-> **Estado: APROBADO (2026-12-15) por Pablo; iteración 1 en v20.28.0.**
+> **Estado: APROBADO (2026-12-15) por Pablo; iteración 1 en v20.28.0 (desplegada); iteración 2 en v20.29.0.**
 > - Es la aprobación que exige `CLAUDE.md` para tocar el cierre: añade una lectura antes del MQTT y una columna en los 3 INSERT de `resumenmarcajes`.
-> - Propuesto el 2026-12-09. Iteración 1 implementada el 2026-12-15 (`services/catalogo_service.py`, `tests/test_tipo_actividad.py`); pendiente de revisión independiente, de la migración y del despliegue. Iteración 2 (v20.29.0): pendiente.
+> - Propuesto el 2026-12-09. Iteración 1 implementada el 2026-12-15 (`services/catalogo_service.py`, `tests/test_tipo_actividad.py`); revisada y desplegada el 2026-12-15/16 (migración, código y `UPDATE` histórico; R-39 cerrado). Iteración 2 implementada el 2026-12-16 (C-7…C-12 de Cowork; `api/catalogo_api.py`, `tests/test_motivos_improductivos.py`), pendiente de revisión independiente y despliegue.
 > - D-1…D-9 son decisiones de Pablo (2026-12-07/09). C-1…C-6 son propuestas de Cowork que Pablo puede cambiar al revisar.
 > - Las **D-x de este documento son locales**: D-1…D-9 de `16`. Las del ADR de `cantidadreal` se citan como «`15` D-11».
 > - Migraciones preparadas, **no ejecutadas**: `migraciones/2026-12-09_catalogo_tipo_actividad.sql` (antes del código) y `migraciones/2026-12-09_tipo_actividad_historico.sql` (después del código).
@@ -108,6 +108,8 @@ La apertura no cambia en la iteración 1. En la iteración 2, `/iniciar-improduc
   2. Se despliega v20.28.0.
   3. Pablo ejecuta `2026-12-09_tipo_actividad_historico.sql`. El script es idempotente (`WHERE tipoActividad IS NULL`): también clasifica las filas cerradas entre la migración y el despliegue.
   4. v20.29.0 se despliega cuando esté revisada; no exige otra migración.
+- **Despliegue de v20.28 hecho el 2026-12-15/16** (pasos 1-3; Pablo, 2026-12-16): resultados esperados y cierres de prueba correctos (productivo → 1, improductivo → 2).
+- **Iteración 2 (v20.29.0), notas de implementación**: `/iniciar-improductivo-bd` resultó ser la apertura **productiva** (`iniciar_marcaje_real_bd`), no la del improductivo; por decisión de Pablo (2026-12-16) no se toca (R-44). Los literales `"12345"` de `app.js` siguen (D-6 es para Python).
 - **Reversa**: volver al código anterior y después, si hace falta, `DROP TABLE` (comentado en la migración). Las filas ya clasificadas pueden quedarse: nadie más lee la columna.
 
 ## 7. Pruebas previstas

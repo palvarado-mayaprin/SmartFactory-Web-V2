@@ -1,6 +1,6 @@
 # SmartFactory Web v2 — guía para Claude Code
 
-Sistema web de **marcajes de producción en planta** (Mayaprin). Los operarios se identifican con su huella y abren y cierran marcajes (operario + OP + recurso + actividad). Los sensores ESP envían conteos por MQTT. Al cerrar, se calcula la producción (`cantidadreal`) en MySQL `smartfactory.resumenmarcajes`. Sustituye a la app PyQt de `../src`. Versión 20.28.0.
+Sistema web de **marcajes de producción en planta** (Mayaprin). Los operarios se identifican con su huella y abren y cierran marcajes (operario + OP + recurso + actividad). Los sensores ESP envían conteos por MQTT. Al cerrar, se calcula la producción (`cantidadreal`) en MySQL `smartfactory.resumenmarcajes`. Sustituye a la app PyQt de `../src`. Versión 20.29.0.
 
 **Stack**:
 - Backend: Python 3.10 · FastAPI · uvicorn · paho-mqtt · mysql-connector.
@@ -62,7 +62,7 @@ Matriz completa de lo que puedes hacer solo y lo que requiere autorización: `do
 | `13-entorno-desarrollo-bd` | Aislamiento de MySQL: propuesta |
 | `14-resolucion-ot` | Resolución de OT y tarea (PRODIGOS): diseño |
 | `15-adr-cantidadreal` | ADR aprobado: corrección de `cantidadreal` (iteración 1, v20.26) y `F` + improductivos solo FINAL (iteración 2, v20.27) (D-4…D-15) |
-| `16-adr-tipo-actividad` | ADR aprobado: `tipoActividad` por catálogo genérico (D-1…D-9); iteración 1 en v20.28, iteración 2 (v20.29) pendiente |
+| `16-adr-tipo-actividad` | ADR aprobado: `tipoActividad` por catálogo genérico (D-1…D-9); iteración 1 en v20.28, iteración 2 (motivos y apertura) en v20.29 |
 
 Etiquetas: **[C]** confirmado · **[I]** inferido · **[?]** no verificable. No conviertas hipótesis en hechos ni recomendaciones en reglas de negocio.
 
@@ -74,7 +74,7 @@ Etiquetas: **[C]** confirmado · **[I]** inferido · **[?]** no verificable. No 
 - La OT y la tarea se fijan al abrir (`marcajeactivo`) y el cierre las copia; no se recalculan (v20.25).
 - Improductivo = OP centinela `12345`. `cantidadreal = última cantpliegos − SUM(MT del ciclo de numOp+actividad+recurso)`: solo los posteriores (por `idrelacion`) al último MD/FINAL de la clave o a otra actividad en la máquina (v20.26, ADR `15`). La fila `F` suma las filas de operario de numOp+actividad+recurso sin `F` anteriores; la de un improductivo, solo su evento (v20.27).
 - Un improductivo **solo** se cierra con FINAL: pantalla y servidor (409 `TIPO_CIERRE_NO_PERMITIDO`, D-14, v20.27).
-- El cierre lee `catalogo` antes del MQTT; sin la tabla, todos los cierres → 409 `ERROR_BD_CATALOGO` (v20.28, R-39). `tipoActividad` = 2 si la actividad es un motivo activo del catálogo; si no, 1. Desplegar: migración del catálogo → código → UPDATE histórico (`docs/ai/16` §6).
+- `catalogo` (ADR `16`): el cierre lo lee antes del MQTT (`tipoActividad` = 2 si la actividad es un motivo activo; si no, 1, v20.28) y `/iniciar-improductivo` rechaza motivos fuera de él y fija la OP 12345 (v20.29); error de BD → 409 `ERROR_BD_CATALOGO`. La pantalla carga los motivos del catálogo. Despliegue: migración → código → UPDATE histórico (`docs/ai/16` §6).
 - No hay autenticación en el servidor; los roles ADMIN/SU solo existen en CSS (R-05).
 - Las pruebas marcadas `caracterizacion` fijan el comportamiento **actual**, defectos incluidos. No cambies su expectativa sin una decisión aprobada.
 

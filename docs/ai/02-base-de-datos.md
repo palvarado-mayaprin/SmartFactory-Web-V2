@@ -50,7 +50,7 @@
 
 | Tabla | Operación | Archivo::función (línea) | Disparador |
 |---|---|---|---|
-| `marcajeactivo` | INSERT | `persistencia_marcajes_service::iniciar_marcaje_real_bd` (305), `::iniciar_marcaje_improductivo_bd` (461) | Apertura productiva, improductiva o relevo. Desde el 2026-11-24 escribe también `wo_number`, `tk_id`, `estadoResolucion` y `tituloOt` (`marcajes_service::construir_insert_marcajeactivo`) |
+| `marcajeactivo` | INSERT | `persistencia_marcajes_service::iniciar_marcaje_real_bd` (306), `::iniciar_marcaje_improductivo_bd` (480) | Apertura productiva, improductiva o relevo. Desde el 2026-11-24 escribe también `wo_number`, `tk_id`, `estadoResolucion` y `tituloOt` (`marcajes_service::construir_insert_marcajeactivo`) |
 | `marcajeactivo` | DELETE (`numOp+actividad+username`) | `cierres_service::ejecutar_cierre_marcaje_real` (922) | Cierre FINAL/MD/MT |
 | `marcajeactivo` | DELETE (`username+numOp+recurso+actividad[+topic]` LIMIT 1) | `persistencia_marcajes_service::cerrar_marcaje_real_bd` (605) | Endpoint heredado `cerrar-real-bd`, **sin uso en la UI** |
 | `marcajeactivo` | SELECT | `usuarios_service::consultar_marcaje_activo`, `marcajes_service::consultar_marcaje_activo_por_recurso_o_topic`, `persistencia_marcajes_service::validar_apertura_marcaje_real`, `::listar_marcajes_activos_bd`, `cierres_service::ejecutar_cierre_marcaje_real` (787), `cierres_service::_obtener_ot_fijada` (OT fijada, 2026-11-24) | Validaciones, sincronización y OT del cierre |
@@ -58,7 +58,7 @@
 | `resumenmarcajes` | INSERT fila `SMARTFACTORY`/`F` | `cierres_service::ejecutar_cierre_marcaje_real` (980-987); desde v20.28 con `tipoActividad` (de `valores`) | Solo FINAL |
 | `resumenmarcajes` | SELECT SUM MT, agregado FINAL, último registro | `_obtener_suma_mt_anterior` (320), `ejecutar_cierre_marcaje_real` (816-822), `obtener_ultimo_resumen_recurso_usuario` (58-102) | Cálculo y flujos posteriores |
 | `resumenmarcajes` | SELECT `SUM(pliegosIncorrectos)` de filas de operario (v20.24) | `_construir_query_suma_pliegos_incorrectos` (49-55), ejecutada en `ejecutar_cierre_marcaje_real` (836-843) | Solo FINAL, para la fila `F` |
-| `catalogo` | SELECT `ACTIVIDAD_IMPRODUCTIVA` activo por `codigo` (v20.28.0, `16` C-2) | `catalogo_service::es_actividad_improductiva`, llamada en `simular_cierre_marcaje` (635), después de la OT fijada y antes del MQTT. Prevista en la iteración 2 (v20.29.0): endpoint de motivos y validación de `/iniciar-improductivo` | Todo cierre (después, también la apertura improductiva) |
+| `catalogo` | SELECT `ACTIVIDAD_IMPRODUCTIVA` activo por `codigo` (v20.28.0, `16` C-2) | `catalogo_service::es_actividad_improductiva`, llamada en `simular_cierre_marcaje` (635), después de la OT fijada y antes del MQTT, y (v20.29.0, `16` C-8) en `persistencia_marcajes_service::iniciar_marcaje_improductivo_bd` (417), antes de cualquier efecto. Además (v20.29.0, C-7) `catalogo_service::listar_motivos_improductivos` (activos, `ORDER BY orden, codigo`) para `GET /api/catalogo/motivos-improductivos` | Todo cierre; apertura improductiva; pantalla (selector y pausa) |
 | `datossensados` | INSERT IGNORE | `mqtt_persistencia_simulada_service::procesar_persistencia_mqtt` (333) | Cada mensaje `-DATOS` con `numOp≠100` |
 | `datossensados` | DELETE (`numOp+actividad+mac`) | `cierres_service::ejecutar_cierre_marcaje_real` (918) | Todo cierre (también MT) |
 | `datossensados` | SELECT (cantidad, tiempos) | `cierres_service::_obtener_datos_cierre_datossensados` (167-216) | Cierre |

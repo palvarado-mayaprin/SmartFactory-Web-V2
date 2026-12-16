@@ -6,6 +6,7 @@ from config import ENABLE_REAL_DB_WRITES, ENABLE_REAL_MQTT_PUBLISH
 from db.conexion import dtbSmartFactory
 from services.marcajes_service import limpiar_sql, simular_inicio_marcaje, simular_inicio_marcaje_improductivo
 from services.resolucion_ot_service import OP_IMPRODUCTIVO, resolver_desde_optimus
+from services.catalogo_service import es_actividad_improductiva
 
 # Resolución de OT fijada al abrir (docs/ai/14-resolucion-ot.md §2.4).
 CAMPOS_RESOLUCION = ("wo_number", "tk_id", "estadoResolucion", "tituloOt")
@@ -401,12 +402,30 @@ def iniciar_marcaje_improductivo_bd(payload: dict[str, Any]) -> dict[str, Any]:
 
     2026-11-24: el improductivo se guarda con estadoResolucion = 'SIN_TAREA'
     (resolver_desde_optimus con la OP 12345 no consulta Optimus).
+
+    v20.29 (docs/ai/16 D-6, C-8, C-9): la OP es siempre OP_IMPRODUCTIVO (se ignora num_op del
+    navegador) y el motivo debe ser un código activo del catálogo. Se valida antes de resolver,
+    simular, validar duplicados, insertar o publicar.
     """
+    payload = {**payload, "num_op": OP_IMPRODUCTIVO}
     if not str(payload.get("actividad") or "").strip():
         return {
             "ok": False,
             "modo": "VALIDACION_BLOQUEADA",
             "mensaje": "No se puede abrir marcaje real. Faltan campos críticos: actividad",
+        }
+    improductiva = es_actividad_improductiva(payload.get("actividad"))
+    if improductiva is None:
+        return {
+            "ok": False,
+            "modo": "ERROR_BD_CATALOGO",
+            "mensaje": "No se pudo leer el catálogo de actividades en BD. No se abrió el marcaje; intente de nuevo.",
+        }
+    if not improductiva:
+        return {
+            "ok": False,
+            "modo": "MOTIVO_NO_PERMITIDO",
+            "mensaje": f"El motivo '{str(payload.get('actividad')).strip()}' no es una actividad improductiva activa del catálogo.",
         }
     resolucion = _resolucion_desde_resultado(resolver_desde_optimus(OP_IMPRODUCTIVO, payload.get("actividad")))
     payload = _con_resolucion(payload, resolucion)

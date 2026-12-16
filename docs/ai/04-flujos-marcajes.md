@@ -14,8 +14,8 @@ Conceptos:
 
 | Ruta (función) | Usada por | 1 | 2 | 3 | 4 | Si falla MQTT |
 |---|---|---|---|---|---|---|
-| Apertura productiva `persistencia_marcajes_service::iniciar_marcaje_real_bd` (211-388) | `iniciar-real-bd`, `iniciar-improductivo-bd`, relevo MT, retorno tras improductivo | (2026-11-24) **Resolución de OT** en Optimus, solo lectura (233-254; el relevo la hereda sin consultar Optimus). Un rechazo termina aquí, sin consultas a SmartFactory. Después, validaciones V1-V7 | **INSERT `marcajeactivo`** (305) | **Publicar inicio** `{mac}-OP` (330-352) | Log `APERTURA_REAL_OK` | El marcaje **queda abierto**; respuesta `ok:true` con un mensaje de aviso |
-| Apertura improductiva `::iniciar_marcaje_improductivo_bd` (392-538) | `iniciar-improductivo` | `SIN_TAREA` sin consultar Optimus (411); V1-V7 | INSERT (461) | Publicar inicio (486-508) | Log | Igual |
+| Apertura productiva `persistencia_marcajes_service::iniciar_marcaje_real_bd` (212-389) | `iniciar-real-bd`, `iniciar-improductivo-bd`, relevo MT, retorno tras improductivo | (2026-11-24) **Resolución de OT** en Optimus, solo lectura (233-254; el relevo la hereda sin consultar Optimus). Un rechazo termina aquí, sin consultas a SmartFactory. Después, validaciones V1-V7 | **INSERT `marcajeactivo`** (306) | **Publicar inicio** `{mac}-OP` (331-353) | Log `APERTURA_REAL_OK` | El marcaje **queda abierto**; respuesta `ok:true` con un mensaje de aviso |
+| Apertura improductiva `::iniciar_marcaje_improductivo_bd` (393-557) | `iniciar-improductivo` | (v20.29, `16` C-8, C-9) OP fijada a 12345 (410) y motivo del catálogo (417): fuera o inactivo → 409 `MOTIVO_NO_PERMITIDO`, error de BD → 409 `ERROR_BD_CATALOGO`, sin efectos. Después, `SIN_TAREA` sin consultar Optimus (430); V1-V7 | INSERT (480) | Publicar inicio (505-527) | Log | Igual |
 | Cierre FINAL / MD `cierres_service::ejecutar_cierre_marcaje_real` (802-1041) | `ejecutar-cierre-real` | Cálculo y validaciones (v20.27: un improductivo con MD o MT → 409 `TIPO_CIERRE_NO_PERMITIDO` **antes de cualquier lectura**, D-14), incluida (2026-11-24) la lectura de la OT fijada en `marcajeactivo` (`_obtener_ot_fijada`; si falla → 409 `ERROR_BD_OT` sin efectos) y, justo después (v20.28, `16` C-2), la del catálogo de actividades (`catalogo_service::es_actividad_improductiva`, 635; si falla → 409 `ERROR_BD_CATALOGO` sin efectos, R-39); si `cantidadreal` < 0, diagnóstico y **escritura en `logs/cantidadreal_negativos.log`** (649-685, antes de flags, existencia y publicación: `05-cantidadreal.md` §1.3 y §5); SELECT de existencia (865-883) | **Publicar paro** (901-919) | INSERT resumen (924; v20.28: + `tipoActividad`); **si falla → aborta (409) sin DELETE** (v20.24) [+ agregado `F` y suma de pliegos incorrectos (947-988; v20.28: + `tipoActividad`) si FINAL] | DELETE `datossensados` (991) → DELETE `marcajeactivo` (995) | Si `publicar` devuelve `ok:false` → **aborta sin tocar la BD**. ⚠️ Puede devolver `ok:true` con el broker caído (R-04) |
 | Cierre MT (misma función) | `ejecutar-cierre-real` | Igual | — (no publica) | INSERT resumen `MT` (si falla → aborta sin DELETE, v20.24) | DELETEs | No aplica |
 | Cierre heredado `persistencia_marcajes_service::cerrar_marcaje_real_bd` (541-623) | `cerrar-real-bd` (sin botón) | SELECT | DELETE `marcajeactivo` | — | — | Sin MQTT, sin resumen, sin borrar `datossensados` |
@@ -120,15 +120,15 @@ El marcaje activo se busca **primero en memoria y después en BD** (`usuarios_se
 ### Actual [C]
 
 **Entrada directa**:
-1. El operario elige un motivo en `#ImproductivoSelect` (`COMIDA`, `MANTO`, `FALLA`, `CAMBIO`; `templates/index.html:168-172`).
-2. `SeleccionarRecurso` (`app.js:1092-1122`) carga **todos** los recursos de `macdirectorio`.
-3. **El `onchange` del select de recursos** lanza `marcajeTiempoImproductivo` (`index.html:180`; `app.js:1150-1237`) → confirmación → `POST /api/marcajes/iniciar-improductivo`, con `num_op="12345"`, `cantidad="12345"`, `descripcion="Tiempo Improductivo"`.
+1. El operario elige un motivo en `#ImproductivoSelect` (`templates/index.html:168`). (v20.29, `16` D-7, C-12) El select está vacío en el HTML: `cargarSelectorImproductivo` lo rellena desde `GET /api/catalogo/motivos-improductivos` al cargar la página (`value` = código, texto = descripción, sin `innerHTML`). Hasta v20.28, 4 motivos fijos.
+2. `SeleccionarRecurso` (`app.js:1159-1194`) (v20.29) **recarga los motivos** (conserva el elegido si sigue activo; si la carga falla o no hay motivos, avisa y no sigue) y carga **todos** los recursos de `macdirectorio`.
+3. **El `onchange` del select de recursos** lanza `marcajeTiempoImproductivo` (`index.html:175`; `app.js:1222-1309`) → confirmación → `POST /api/marcajes/iniciar-improductivo`, con `num_op="12345"`, `cantidad="12345"`, `descripcion="Tiempo Improductivo"`.
    - Para elegir el recurso que ya aparece seleccionado al principio, hay que cambiar antes a otro (no hay botón de confirmación).
-   - **Diálogo de éxito con `OP null`** [C por lectura estática; no reproducido en navegador] (E6, Fase 4): el texto es `` `OP ${ordenActual} · …` `` (`app.js:1209`). `ordenActual` solo vale `"12345"` si antes se pulsó *Marcar Tiempo Improductivo* (`SeleccionarRecurso`, `app.js:1114`); tras un éxito se pone a `null` (`app.js:1214`). El contenedor `#selectorRecursoTiempoImproductivo` **nunca se oculta ni se vacía** después del éxito (solo lo toca `prepararRecursosImproductivo`, `app.js:1125-1148`). Si el siguiente operario cambia directamente ese select, la apertura se ejecuta y el diálogo muestra `OP null` (u `OP [object Object]` si había buscado una OP productiva). El backend recibe siempre `num_op="12345"` fijo, así que **los datos guardados no se ven afectados**; es un defecto de presentación (R-31).
+   - **Diálogo de éxito con `OP null`** [C por lectura estática; no reproducido en navegador] (E6, Fase 4): el texto es `` `OP ${ordenActual} · …` `` (`app.js:1281`). `ordenActual` solo vale `"12345"` si antes se pulsó *Marcar Tiempo Improductivo* (`SeleccionarRecurso`, `app.js:1186`); tras un éxito se pone a `null` (`app.js:1286`). El contenedor `#selectorRecursoTiempoImproductivo` **nunca se oculta ni se vacía** después del éxito (solo lo toca `prepararRecursosImproductivo`, `app.js:1197-1218`). Si el siguiente operario cambia directamente ese select, la apertura se ejecuta y el diálogo muestra `OP null` (u `OP [object Object]` si había buscado una OP productiva). El backend recibe siempre `num_op="12345"` fijo (y desde v20.29 lo fija él mismo), así que **los datos guardados no se ven afectados**; es un defecto de presentación (R-31).
 
 **Entrada tras pausa** (§5.2).
 
-**Backend**: `iniciar_marcaje_improductivo_bd` → `simular_inicio_marcaje_improductivo` → `preparar_inicio_marcaje_improductivo`. Aplica **las mismas V1-V7**, INSERT y **publica el inicio MQTT con OP 12345**. (2026-11-24) Se guarda con `estadoResolucion='SIN_TAREA'` y OT y tarea `NULL`, sin consultar Optimus.
+**Backend**: `iniciar_marcaje_improductivo_bd` → (v20.29) OP 12345 fijada y motivo validado en el catálogo, antes de cualquier efecto → `simular_inicio_marcaje_improductivo` → `preparar_inicio_marcaje_improductivo`. Aplica **las mismas V1-V7**, INSERT y **publica el inicio MQTT con OP 12345**. (2026-11-24) Se guarda con `estadoResolucion='SIN_TAREA'` y OT y tarea `NULL`, sin consultar Optimus.
 
 **Efectos sobre otros**:
 - **La máquina queda ocupada** durante el tiempo improductivo.
@@ -232,12 +232,13 @@ En Optimus no existen las actividades COMIDA/MANTO/… → `wo_number=0, tk_id=0
 
 ### 5.2 Pausa por actividad improductiva (v20.22) [C]
 
-`app.js:478-593`, `cierres_service.py:553-557, 692-697`:
+`app.js:538-659`, `cierres_service.py:553-557, 692-697`:
 
 1. Botón *PAUSA POR ACTIVIDAD IMPRODUCTIVA* → exige `total_usuario`. (v20.27, D-14) Solo se muestra si el marcaje es **productivo**: la pausa es un MD de la actividad productiva.
-2. Cierre **MD forzado** con `pausa_improductiva=true` → el INSERT lleva `variable01 = 1`.
-3. Si el cierre va bien → el operario elige un motivo → `POST /iniciar-improductivo` con el mismo usuario y recurso.
-4. Si la apertura del improductivo falla, **el MD no se revierte**. Al terminar, la página se recarga.
+2. (v20.29, `16` C-12) Carga los motivos del catálogo **antes** del MD (`cargarMotivosImproductivos`). Si falla o no hay motivos, avisa y **no se cierra nada**.
+3. Cierre **MD forzado** con `pausa_improductiva=true` → el INSERT lleva `variable01 = 1`.
+4. Si el cierre va bien → el operario elige un motivo (v20.29: un botón por motivo cargado en el paso 2, con `textContent`; `actividad_nombre` = descripción del catálogo) → `POST /iniciar-improductivo` con el mismo usuario y recurso. Si el motivo se dio de baja entre medias, el servidor responde 409 `MOTIVO_NO_PERMITIDO` y el MD ya está hecho.
+5. Si la apertura del improductivo falla, **el MD no se revierte**. Al terminar, la página se recarga.
 
 ### 5.3 Retorno tras improductivo (v20.23) [C]
 

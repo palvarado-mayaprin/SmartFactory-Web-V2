@@ -10,6 +10,7 @@ from db.conexion import dtbSmartFactory, dtbOptimus
 from config import ENABLE_REAL_DB_WRITES, ENABLE_REAL_MQTT_PUBLISH
 from services.marcajes_service import limpiar_sql
 from services.catalogo_service import es_actividad_improductiva
+from services.resolucion_ot_service import OP_IMPRODUCTIVO
 
 
 logger = logging.getLogger(__name__)
@@ -28,7 +29,6 @@ TIPOS_CIERRE = {
 
 # Pliegos incorrectos (v20.24): dato declarado por el operario, independiente de
 # cantidadreal y de totalUsuario. Columna resumenmarcajes.pliegosIncorrectos (INT NULL).
-OP_IMPRODUCTIVO = "12345"
 PLIEGOS_INCORRECTOS_MAX = 2_147_483_647  # Máximo de INT con signo en MySQL.
 
 

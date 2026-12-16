@@ -17,12 +17,13 @@ from api.ordenes_api import router as ordenes_router
 from api.marcajes_api import router as marcajes_router
 from api.mqtt_api import router as mqtt_router
 from api.auth_api import router as auth_router
+from api.catalogo_api import router as catalogo_router
 from realtime.websocket_manager import manager
 from realtime.mqtt_websocket_manager import mqtt_ws_manager
 from services.marcajes_estado_service import listar_marcajes_activos_simulados
 from services.mqtt_service import mqtt_monitor
 
-app = FastAPI(title="SmartFactory Web", version="20.28.0")
+app = FastAPI(title="SmartFactory Web", version="20.29.0")
 
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
@@ -32,6 +33,7 @@ app.include_router(ordenes_router)
 app.include_router(marcajes_router)
 app.include_router(mqtt_router)
 app.include_router(auth_router)
+app.include_router(catalogo_router)
 
 
 @app.on_event("startup")
@@ -76,7 +78,7 @@ def inicio(request: Request):
 
 @app.get("/api/health")
 def health_check():
-    return {"ok": True, "version": "20.28.0", "mensaje": "SmartFactory Web funcionando"}
+    return {"ok": True, "version": "20.29.0", "mensaje": "SmartFactory Web funcionando"}
 
 
 

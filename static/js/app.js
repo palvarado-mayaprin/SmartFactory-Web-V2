@@ -488,6 +488,53 @@ async function prepararTirajeMismaOrdenDespuesArreglo(contexto) {
     }
 }
 
+// v20.29 (docs/ai/16 D-7, C-12): motivos improductivos activos del catálogo, sin caché.
+// Devuelve la lista o null si falla o está vacía (ya avisado con SweetAlert).
+async function cargarMotivosImproductivos() {
+    try {
+        const respuesta = await fetch("/api/catalogo/motivos-improductivos");
+        const contenido = await respuesta.json();
+        if (!respuesta.ok) {
+            const detalle = contenido.detail;
+            throw new Error((detalle && detalle.mensaje) || "No se pudieron cargar los motivos improductivos.");
+        }
+        const motivos = contenido.motivos || [];
+        if (motivos.length === 0) {
+            throw new Error("No hay motivos improductivos activos en el catálogo.");
+        }
+        return motivos;
+    } catch (error) {
+        log(error.message, true);
+        await Swal.fire({
+            icon: "error",
+            title: "No se pudieron cargar los motivos",
+            text: error.message,
+            confirmButtonText: "Entendido"
+        });
+        return null;
+    }
+}
+
+// Rellena #ImproductivoSelect con value = código y texto = descripción (sin innerHTML).
+async function cargarSelectorImproductivo() {
+    const select = document.getElementById("ImproductivoSelect");
+    const motivos = await cargarMotivosImproductivos();
+    if (!select || !motivos) {
+        return false;
+    }
+    const seleccionado = select.value;
+    select.replaceChildren(...motivos.map((motivo) => {
+        const option = document.createElement("option");
+        option.value = motivo.codigo;
+        option.textContent = motivo.descripcion;
+        return option;
+    }));
+    if (motivos.some((motivo) => motivo.codigo === seleccionado)) {
+        select.value = seleccionado;
+    }
+    return true;
+}
+
 async function ejecutarPausaPorActividadImproductiva() {
     const inputTotal = document.getElementById("totalUsuarioCierre");
     const totalIngresado = String(inputTotal?.value ?? "").trim();
@@ -503,19 +550,32 @@ async function ejecutarPausaPorActividadImproductiva() {
         return;
     }
 
+    // C-12: los motivos se cargan antes del MD; si fallan, no se cierra nada.
+    const motivos = await cargarMotivosImproductivos();
+    if (!motivos) {
+        return;
+    }
+
     return ejecutarCierreRealMarcajeActivoDelUsuario({
         tipoCierreForzado: "MD",
-        pausaImproductiva: true
+        pausaImproductiva: true,
+        motivosImproductivos: motivos
     });
 }
 
 async function seleccionarEIniciarTiempoImproductivoDespuesPausa(contexto) {
-    const nombresActividad = {
-        COMIDA: "Tiempo de Comida",
-        MANTO: "Mantenimiento Preventivo",
-        FALLA: "Falla/Emergencia",
-        CAMBIO: "Cambio de Motivo"
-    };
+    // v20.29 (C-12): motivos del catálogo, cargados antes del MD de la pausa.
+    const motivos = contexto.motivos || [];
+    const contenedorOpciones = document.createElement("div");
+    contenedorOpciones.className = "improductive-pause-options";
+    motivos.forEach((motivo) => {
+        const boton = document.createElement("button");
+        boton.type = "button";
+        boton.className = "improductive-pause-choice";
+        boton.dataset.actividad = motivo.codigo;
+        boton.textContent = motivo.descripcion;
+        contenedorOpciones.appendChild(boton);
+    });
 
     // Cada opción funciona como acción directa: al presionarla se cierra el cuadro
     // y se intenta abrir inmediatamente el nuevo marcaje improductivo.
@@ -530,14 +590,7 @@ async function seleccionarEIniciarTiempoImproductivoDespuesPausa(contexto) {
         Swal.fire({
             icon: "question",
             title: "¿Qué tipo de tiempo improductivo quiere marcar?",
-            html: `
-                <div class="improductive-pause-options">
-                    <button type="button" class="improductive-pause-choice" data-actividad="COMIDA">Tiempo de Comida</button>
-                    <button type="button" class="improductive-pause-choice" data-actividad="MANTO">Mantenimiento Preventivo</button>
-                    <button type="button" class="improductive-pause-choice" data-actividad="FALLA">Falla/Emergencia</button>
-                    <button type="button" class="improductive-pause-choice" data-actividad="CAMBIO">Cambio de Motivo</button>
-                </div>
-            `,
+            html: contenedorOpciones,
             showConfirmButton: false,
             showCancelButton: true,
             cancelButtonText: "Cancelar",
@@ -563,7 +616,7 @@ async function seleccionarEIniciarTiempoImproductivoDespuesPausa(contexto) {
         return;
     }
 
-    const actividadNombre = nombresActividad[actividad] || actividad;
+    const actividadNombre = motivos.find((motivo) => motivo.codigo === actividad)?.descripcion || actividad;
 
     try {
         log(`Iniciando automáticamente tiempo improductivo ${actividad} en recurso ${contexto.recurso}...`);
@@ -585,7 +638,7 @@ async function seleccionarEIniciarTiempoImproductivoDespuesPausa(contexto) {
             icon: "success",
             title: "Tiempo improductivo iniciado",
             html: `
-                <strong>Actividad:</strong> ${actividadNombre}<br>
+                <strong>Actividad:</strong> ${escaparHtml(actividadNombre)}<br>
                 <strong>Recurso:</strong> ${contexto.recurso}<br><br>
                 El marcaje improductivo fue abierto con el mismo usuario y recurso.
             `,
@@ -863,7 +916,8 @@ async function procesarCierreRealMarcajeActivoDelUsuario(opciones = {}) {
 
     const contextoPausaImproductiva = pausaImproductiva ? {
         codigoUsuario: String(marcajeActivoUsuario.username || marcajeActivoUsuario.codigo_usuario || "").trim(),
-        recurso: marcajeActivoUsuario.recurso
+        recurso: marcajeActivoUsuario.recurso,
+        motivos: opciones.motivosImproductivos || []
     } : null;
 
     try {
@@ -1108,6 +1162,11 @@ async function SeleccionarRecurso() {
         return;
     }
 
+    // C-12: se recargan los motivos al pulsar «Marcar Tiempo Improductivo»; si fallan, no se sigue.
+    if (!(await cargarSelectorImproductivo())) {
+        return;
+    }
+
     const select = document.getElementById("ImproductivoSelect");
 
     const actividad = select.value;
@@ -1180,7 +1239,7 @@ async function marcajeTiempoImproductivo() {
         icon: "question",
         title: "¿Está seguro de iniciar el marcaje?",
         html: `
-            <strong>Actividad:</strong> ${descripActividad}<br>
+            <strong>Actividad:</strong> ${escaparHtml(descripActividad)}<br>
             <strong>Recurso:</strong> ${recursoTextoCompleto}<br><br>
             Al confirmar, se creará el marcaje real y se enviará MQTT de inicio.
         `,
@@ -1814,6 +1873,7 @@ revisarBackend();
 revisarServicioHuellaLocal();
 consultarModoPersistencia();
 cargarMarcajesActivosIniciales();
+cargarSelectorImproductivo();
 conectarWebSocketMarcajes();
 aplicarVisibilidadPorRol();
 
