@@ -1,8 +1,8 @@
 """ADR docs/ai/16, iteración 2 (v20.29): motivos improductivos desde el catálogo y validación en el servidor.
 
 C-7 endpoint de motivos; C-8 /iniciar-improductivo valida el motivo antes de cualquier efecto; C-9 la OP es
-siempre OP_IMPRODUCTIVO; C-10 /iniciar-improductivo-bd es la apertura productiva (no pasa por C-8); C-11 una
-sola constante.
+siempre OP_IMPRODUCTIVO; C-10 /iniciar-improductivo-bd es la apertura productiva (no pasa por C-8); R-44 la
+apertura productiva rechaza la OP 12345; C-11 una sola constante.
 """
 from pathlib import Path
 
@@ -75,12 +75,21 @@ def test_iniciar_improductivo_ignora_num_op_del_navegador(maquina_libre, cliente
     assert r.json()["marcaje"]["numOp"] == "12345"
 
 
-# ---------------------------------------------------------------- C-10 endpoint heredado
-def test_iniciar_improductivo_bd_es_la_apertura_productiva_sin_catalogo(bd, cliente, mqtt):
-    """/iniciar-improductivo-bd llama a iniciar_marcaje_real_bd (apertura productiva), no a la del
-    improductivo: no consulta el catálogo. Sin uso en la UI; candidato a retirar (R-11)."""
-    cliente.post("/api/marcajes/iniciar-improductivo-bd", json=PAYLOAD)
-    assert not any("smartfactory.catalogo" in s for s in bd.sql())
+# ---------------------------------------------------------------- C-10 y R-44: rutas productivas
+@pytest.mark.parametrize("url, cuerpo", [
+    ("/api/marcajes/iniciar-real-bd", {**PAYLOAD, "num_op": "12345", "actividad": "SIESTA"}),
+    # Heredado: llama a iniciar_marcaje_real_bd (apertura productiva). Sin uso en la UI; candidato a retirar.
+    ("/api/marcajes/iniciar-improductivo-bd", {**PAYLOAD, "num_op": "12345", "actividad": "SIESTA"}),
+    ("/api/marcajes/iniciar-relevo-mt-real", {"codigo_usuario": "M2", "relevo": {
+        "numOp": "12345", "descrip": "X", "cantidadcot": "12345", "recurso": "PEG CAJ2", "actividad": "SIESTA",
+        "actividad_nombre": "X", "wo_number": 0, "tk_id": 0, "estadoResolucion": "SIN_TAREA", "tituloOt": None}}),
+], ids=["iniciar-real-bd", "iniciar-improductivo-bd", "relevo-mt"])
+def test_apertura_productiva_rechaza_op_12345_sin_efectos(maquina_libre, cliente, escritura_habilitada, mqtt,
+                                                         url, cuerpo):
+    """R-44: la OP 12345 está reservada a /iniciar-improductivo (que valida el motivo en el catálogo)."""
+    r = cliente.post(url, json=cuerpo)
+    assert r.status_code == 409 and r.json()["detail"]["modo"] == "OP_RESERVADA_IMPRODUCTIVO"
+    assert maquina_libre.sql() == [] and mqtt.publicaciones == []   # ni Optimus, ni SmartFactory, ni MQTT
 
 
 # ---------------------------------------------------------------- C-11 una sola constante

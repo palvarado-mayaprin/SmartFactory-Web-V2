@@ -526,7 +526,7 @@ async function cargarSelectorImproductivo() {
     select.replaceChildren(...motivos.map((motivo) => {
         const option = document.createElement("option");
         option.value = motivo.codigo;
-        option.textContent = motivo.descripcion;
+        option.textContent = motivo.descripcion || motivo.codigo;   // R3-6: descripción vacía → código
         return option;
     }));
     if (motivos.some((motivo) => motivo.codigo === seleccionado)) {
@@ -573,7 +573,7 @@ async function seleccionarEIniciarTiempoImproductivoDespuesPausa(contexto) {
         boton.type = "button";
         boton.className = "improductive-pause-choice";
         boton.dataset.actividad = motivo.codigo;
-        boton.textContent = motivo.descripcion;
+        boton.textContent = motivo.descripcion || motivo.codigo;
         contenedorOpciones.appendChild(boton);
     });
 
@@ -1716,17 +1716,17 @@ function renderMarcajesActivos(marcajes) {
         const tarjeta = document.createElement("div");
         tarjeta.className = "active-mark";
         tarjeta.innerHTML = `
-            <strong>${marcaje.username} · ${marcaje.recurso}</strong>
-            <span>OP: ${marcaje.numOp}</span>
-            <span>Actividad: ${marcaje.actividad}</span>
-            <span>Inicio: ${marcaje.fecha_inicio}</span>
-            <span>MAC: ${marcaje.mac || "No detectada"}</span>
+            <strong>${escaparHtml(marcaje.username)} · ${escaparHtml(marcaje.recurso)}</strong>
+            <span>OP: ${escaparHtml(marcaje.numOp)}</span>
+            <span>Actividad: ${escaparHtml(marcaje.actividad)}</span>
+            <span>Inicio: ${escaparHtml(marcaje.fecha_inicio)}</span>
+            <span>MAC: ${escaparHtml(marcaje.mac || "No detectada")}</span>
             <span>Conteo MQTT: ${marcaje.conteo_mqtt_actual ?? 0}</span>
             <span>Último delta: ${marcaje.delta_ultimo_mensaje ?? 0}</span>
             <span>Mensajes asociados: ${marcaje.mensajes_mqtt_asociados ?? 0}</span>
-            <span>Último MQTT: ${marcaje.ultimo_mqtt_fecha_hora || "Sin datos"}</span>
-            ${marcaje.ultima_advertencia_mqtt ? `<span class="mark-warning">${marcaje.ultima_advertencia_mqtt}</span>` : ""}
-            <span>Modo: ${marcaje.modo}</span>
+            <span>Último MQTT: ${escaparHtml(marcaje.ultimo_mqtt_fecha_hora || "Sin datos")}</span>
+            ${marcaje.ultima_advertencia_mqtt ? `<span class="mark-warning">${escaparHtml(marcaje.ultima_advertencia_mqtt)}</span>` : ""}
+            <span>Modo: ${escaparHtml(marcaje.modo)}</span>
 
             <div class="mark-close-section mark-close-general">
                 <span class="mark-close-title">Cierre general</span>

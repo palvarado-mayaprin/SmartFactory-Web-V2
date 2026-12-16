@@ -222,7 +222,16 @@ def iniciar_marcaje_real_bd(payload: dict[str, Any], resolucion: dict[str, Any] 
     2026-11-24 (docs/ai/14-resolucion-ot.md): la OT y la tarea se resuelven en el servidor
     ANTES de cualquier consulta a SmartFactory, INSERT o MQTT. `resolucion` solo lo pasa el
     relevo MT (hereda OT y tarea sin consultar Optimus).
+
+    v20.29 (R-44): la OP 12345 está reservada a los improductivos (/iniciar-improductivo, que valida el
+    motivo en el catálogo). Se rechaza antes de cualquier efecto, también en el relevo.
     """
+    if limpiar_sql(payload.get("num_op")) == OP_IMPRODUCTIVO:
+        return {
+            "ok": False,
+            "modo": "OP_RESERVADA_IMPRODUCTIVO",
+            "mensaje": "La OP 12345 está reservada a los tiempos improductivos. Use «Marcar Tiempo Improductivo».",
+        }
     if resolucion is None:
         if not str(payload.get("actividad") or "").strip():
             return {
