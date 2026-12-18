@@ -208,3 +208,47 @@ Todo documento nuevo, y uno existente cuando se revisa a fondo, lleva bajo el H1
 - **Secciones mínimas**: contexto, opciones, decisiones (D-x), regla resultante, orden de efectos, qué **no** cambia, plan por iteraciones, pruebas, riesgos y decisiones posteriores.
 - **Estados**: Propuesto → Aprobado → Implementado (versión) → Desplegado (fecha) → Superado.
 - `15` y `16` no se reestructuran.
+
+## 6. Ciclo de trabajo
+
+| Rol | Qué hace |
+|---|---|
+| Quien planifica (hoy, Cowork) | Redacta los prompts y revisa los resultados |
+| Quien implementa | Ejecuta un prompt acotado |
+| Quien revisa | En una sesión nueva y en solo lectura, emite el veredicto (§0.1) |
+| Pablo | Decide y autoriza |
+
+### 6.1 Carpeta de trabajo
+
+- `.trabajo-ia/<tema>/`, una por tema. Está fuera de Git y nunca entra en un commit. Lo que deba conservarse pasa a `docs/ai/` (§5.7).
+- Al retomar una sesión: `ESTADO.md`, `git status` y el diff.
+- Las reglas comunes a todos los prompts están en `.trabajo-ia/REGLAS_COMUNES.md`; cada prompt remite a ellas y solo añade sus excepciones.
+
+| Archivo | Lo escribe | Contenido mínimo |
+|---|---|---|
+| `ESTADO.md` | Todos los roles | Fases, decisiones y bitácora con fecha y commit |
+| `PROMPT_<fase>.md` | Quien planifica | §6.2 |
+| `RESULTADO_<fase>.md` | Quien implementa | Máx. ~30 líneas: cambios, verificación, desviaciones y mensaje de commit propuesto |
+| `REVISION_<fase>.md` | Quien revisa | Veredicto en la primera línea, respuestas y hallazgos |
+| `CHECKLIST_*.md` | Quien planifica | Pasos que ejecuta Pablo |
+
+### 6.2 Estructura de un prompt
+
+1. **Cabecera**: quién redacta, quién ejecuta, equipo y base (commit y documentos).
+2. **Directiva**, con freno de ambigüedad: si algo no encaja, detenerse y preguntar.
+3. **Objetivo**.
+4. **Decisiones**: las de Pablo y las propuestas `C-x` de quien planifica, que Pablo puede cambiar.
+5. **Trabajo**, **verificación** y **prohibido**.
+6. **Entrega**: si hay cambios que confirmar, termina en «detente hasta que Pablo autorice el commit».
+
+### 6.3 Revisión
+
+- **Veredicto**: `APTA`, `APTA CON MENORES` o `NO APTA`.
+- **Hallazgos**: con nombre (`<prefijo>-n`), gravedad **bloqueante** o **menor**, archivo:línea y propuesta.
+- Las correcciones van en un prompt aparte. La re-revisión es **focalizada**: solo los hallazgos abiertos y las regresiones.
+- Lo que solo se puede comprobar más tarde se marca «pendiente» y no bloquea.
+
+### 6.4 Push y despliegue
+
+- **Push**: prompt propio, con comprobaciones previas; si una falla, no hay push (práctica actual: `PROMPT_push_*`). La autorización, en §4.
+- **Despliegue**: lo hace Pablo con un checklist por versión, según la plantilla de `08-configuracion-despliegue.md` §5.1.

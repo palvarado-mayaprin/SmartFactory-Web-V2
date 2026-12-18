@@ -33,6 +33,9 @@ log/
 .vscode/
 .idea/
 
+# ---------- Carpeta de trabajo con agentes (docs/ai/12 §6) ----------
+.trabajo-ia/
+
 # ---------- Sistema operativo ----------
 .DS_Store
 Thumbs.db

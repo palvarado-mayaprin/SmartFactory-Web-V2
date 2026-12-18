@@ -48,9 +48,24 @@
 ## 5. Despliegue
 
 - **[C]** Cada PC con lector ejecuta el servicio de huella local (README_V20, README_V20_12).
-- **[I]** Cada PC también ejecuta su propio backend, por el CORS de la huella y el host 127.0.0.1. README_V20 contempla un "servidor central" que la configuración actual no permite sin cambios. **Pendiente de confirmar** (P-02).
+- **[I]** Cada PC también ejecuta su propio backend, por el CORS de la huella y el host 127.0.0.1. README_V20 contempla un "servidor central" que la configuración actual no permite sin cambios. **Pendiente de confirmar con Pablo** (P-02): el checklist de despliegue de v20.27 actualiza el backend en cada PC, pero los de v20.28 y v20.29 actualizan un **servidor productivo**.
 - **[?]** Número de PCs, si la app PyQt sigue en uso en paralelo, y cómo se actualiza el código en cada PC.
 - **Versión**: la vigente está en `main.py` (`FastAPI(version=…)` y `/api/health`). Cada versión documenta sus cambios en `readme/README_V*.md`.
+
+### 5.1 Plantilla de despliegue
+
+**Lo hace Pablo; el agente no despliega.** El checklist de cada versión (`12-procedimiento-desarrollo.md` §6) concreta estos pasos, en este orden:
+
+| Paso | Qué |
+|---|---|
+| 1. Antes | Push hecho y commit esperado anotado. Ventana con poca actividad. Anotar `SELECT MAX(idrelacion) FROM smartfactory.resumenmarcajes` |
+| 2. Migración, si la hay | **Antes** del código. Comprobar el resultado de cada bloque antes de seguir |
+| 3. Código | Actualizar desde GitHub, comprobar el commit y copiar a producción **sin pisar** `.env`, `logs/` ni `venv/`. La copia no debe borrar lo que solo existe en producción |
+| 4. Reinicio | Solo el backend web. **No tocar** el servicio MQTT paralelo (`SmartFactoryMQTT`) |
+| 5. Versión | Ctrl+F5 en el navegador de planta; la cabecera muestra la versión nueva |
+| 6. Prueba en planta | Los casos que cambia la versión y una consulta de las filas con `idrelacion` mayor que el anotado |
+| 7. `UPDATE` posterior, si lo hay | **Después** del código y de la prueba en planta |
+| 8. Reversa, si algo falla | Volver al código anterior por el mismo camino. Deshacer la migración, solo después y si hace falta |
 
 ## 6. Logs (`logs/`, ignorado por git) [C]
 

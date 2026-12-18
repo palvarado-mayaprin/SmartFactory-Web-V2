@@ -58,7 +58,7 @@ Matriz completa de lo que puedes hacer solo y lo que requiere autorización: `do
 | `09-riesgos` | R-xx |
 | `10-decisiones-pendientes` | P-xx, recomendaciones M-xx no aprobadas, discrepancias |
 | `11-pruebas` | Pruebas y fixtures |
-| `12-procedimiento-desarrollo` | **Procedimiento y estrategia** |
+| `12-procedimiento-desarrollo` | **Procedimiento y estrategia**; ciclo de trabajo con prompts (§6) |
 | `13-entorno-desarrollo-bd` | Aislamiento de MySQL: propuesta |
 | `14-resolucion-ot` | Resolución de OT y tarea (PRODIGOS): diseño, implementado en v20.25 |
 | `15-adr-cantidadreal` | ADR aprobado: corrección de `cantidadreal` (iteración 1, v20.26) y `F` + improductivos solo FINAL (iteración 2, v20.27) (D-4…D-15) |
