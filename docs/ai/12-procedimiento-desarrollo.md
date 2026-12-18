@@ -1,6 +1,6 @@
 # 12 — Procedimiento de desarrollo, autonomía y mantenimiento
 
-Revisado contra `7aa95bd` el 2026-12-18.
+Revisado contra `e36b01a` el 2026-12-18.
 
 ## 0. Prioridad actual (desde 2026-11-13)
 
@@ -87,7 +87,10 @@ Si durante el trabajo aparece un riesgo mayor, se sube de nivel, se detiene lo a
 | | **Credenciales y conexiones**: `db/conexion.py`, `config.py`, `.env*`, `.bat` |
 | | **Arrancar** el backend o el servicio de huella; **instalar** paquetes |
 | | **Despliegues** productivos |
+| | **Archivos base e histórico**: `main.py`, el resto de `db/`, `huella_local/`, `.gitignore`, `requirements*.txt`, `pytest.ini`, `readme/`, `docs/ai/auditoria/` y `.claude/` |
 | | **Commits y pushes**: cada commit se autoriza uno a uno, nunca por adelantado; autorizar un commit no autoriza el push (§4) |
+
+**Apertura de marcajes**: no requiere autorización previa, por decisión de Pablo (2026-12-18). Sigue siendo de nivel crítico, con revisión independiente obligatoria (§0.1); su parte de MQTT sí la requiere.
 
 `.claude/settings.json` refleja esta matriz como permisos (`allow`/`ask`/`deny`). Ante la duda, pregunta.
 
@@ -136,6 +139,8 @@ Si durante el trabajo aparece un riesgo mayor, se sube de nivel, se detiene lo a
 - **Entregas**: no se sobrescribe un `RESULTADO_*` ni un `REVISION_*` que ya exista. Se crea otro con sufijo (`_2`) y se avisa.
 - **Antes de un commit autorizado**: revisar el diff, comprobar que no hay datos sensibles y ejecutar las verificaciones del cambio. Si hay fallos, cambios inesperados o decisiones pendientes, no se hace el commit y se informa.
 - **Push**: autorizar un commit no autoriza el push. Se autoriza aparte, con su propio prompt (práctica actual, fuera de Git: `.trabajo-ia/despliegue/PROMPT_push_v*.md`).
+- **Forma literal**: los comandos de git, y cualquier otro con regla en `.claude/settings.json`, se escriben siempre tal cual, sin funciones, alias, variables ni scripts que los envuelvan. Los permisos no son una frontera de seguridad: la regla escrita es la que obliga.
+- **Mensajes de commit**: la palabra «clean» precedida de un espacio bloquea el comando. Reformula el mensaje o usa `-F <archivo>`.
 
 ## 5. Gobierno de la documentación
 

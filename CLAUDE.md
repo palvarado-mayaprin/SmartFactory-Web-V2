@@ -1,6 +1,6 @@
 # SmartFactory Web v2 — guía para Claude Code
 
-Sistema web de **marcajes de producción en planta** (Mayaprin). Los operarios se identifican con su huella y abren y cierran marcajes (operario + OP + recurso + actividad). Los sensores ESP envían conteos por MQTT. Al cerrar, se calcula la producción (`cantidadreal`) en MySQL `smartfactory.resumenmarcajes`. Sustituye a la app PyQt de `../src`. Versión 20.29.0.
+Sistema web de **marcajes de producción en planta** (Mayaprin). Los operarios se identifican con su huella y abren y cierran marcajes (operario + OP + recurso + actividad). Los sensores ESP envían conteos por MQTT. Al cerrar, se calcula la producción (`cantidadreal`) en MySQL `smartfactory.resumenmarcajes`. Sustituye a la app PyQt de `../src`. Versión vigente: `main.py`.
 
 **Stack**:
 - Backend: Python 3.10 · FastAPI · uvicorn · paho-mqtt · mysql-connector.
@@ -60,7 +60,7 @@ Matriz completa de lo que puedes hacer solo y lo que requiere autorización: `do
 | `11-pruebas` | Pruebas y fixtures |
 | `12-procedimiento-desarrollo` | **Procedimiento y estrategia** |
 | `13-entorno-desarrollo-bd` | Aislamiento de MySQL: propuesta |
-| `14-resolucion-ot` | Resolución de OT y tarea (PRODIGOS): diseño |
+| `14-resolucion-ot` | Resolución de OT y tarea (PRODIGOS): diseño, implementado en v20.25 |
 | `15-adr-cantidadreal` | ADR aprobado: corrección de `cantidadreal` (iteración 1, v20.26) y `F` + improductivos solo FINAL (iteración 2, v20.27) (D-4…D-15) |
 | `16-adr-tipo-actividad` | ADR aprobado: `tipoActividad` por catálogo genérico (D-1…D-9); iteración 1 en v20.28, iteración 2 (motivos y apertura) en v20.29 |
 
