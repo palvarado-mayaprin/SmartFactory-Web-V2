@@ -133,7 +133,7 @@ Si durante el trabajo aparece un riesgo mayor, se sube de nivel, se detiene lo a
 
 ### Git y sesiones
 
-- **Rutas explícitas**: `git add <ruta>`, archivo por archivo. Nunca `git add .`, `git add -A` ni `git add --all`.
+- **Rutas explícitas**: `git add <ruta>`, archivo por archivo. Nunca `git add .`, `git add -A` ni `git add --all`, ni `git commit -a` / `-am` / `--all`.
 - **Cambios ajenos**: los cambios que no son de la tarea no se descartan (`checkout`, `restore`, `reset`, `stash`, `clean`, `rm`) ni se incluyen en el commit. Se informa de ellos.
 - **Una sola sesión** de agente escribe en la carpeta a la vez. Al empezar, `git status`: si hay cambios no esperados, o entregas recientes en `.trabajo-ia/` que no son de esta sesión, el agente se detiene y pregunta.
 - **Entregas**: no se sobrescribe un `RESULTADO_*` ni un `REVISION_*` que ya exista. Se crea otro con sufijo (`_2`) y se avisa.

@@ -16,7 +16,7 @@ Estados: **Abierto** (identificado, sin acción) · **Mitigado** · **Cerrado**.
 - **R-44** nuevo (2026-12-16, iteración 2 de `16`, v20.29.0) → *Cerrado* el mismo día: la apertura productiva rechaza la OP 12345 (Pablo).
 - **R-41**, **R-42** y **R-43** nuevos (*Abiertos*, 2026-12-14, auditoría de marcajes con evidencia SQL, `auditoria/2026-12-14-marcajes/06-hallazgos-auditoria.md`). La misma evidencia confirma R-06 (sin `UNIQUE` en `marcajeactivo`). **Corrección (2026-12-15, revisión C de la auditoría, N-1)**: R-41 no explica R-08; las versiones PyQt conocidas dejan `idmensaje` nulo y no hay ninguna fila así (Q-32), ni filas con formato PyQt (Q-35). El origen de los duplicados de R-08 sigue sin identificar.
 
-Los defectos de negocio (R-01, R-02, R-03, R-04, R-13…) siguen **Abiertos**. Las pruebas los *fijan*, no los corrigen.
+Los demás defectos de negocio (R-03, R-04, R-06, R-10…) siguen **Abiertos**, salvo lo indicado arriba; R-01 lo está en parte. Las pruebas los *fijan*, no los corrigen.
 
 **Nivel** indica la certeza del mecanismo (C/I/?).
 **Severidad** (Alta/Media/Baja) es una valoración técnica, no una decisión de negocio.
