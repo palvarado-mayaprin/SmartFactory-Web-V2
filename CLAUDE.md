@@ -43,7 +43,7 @@ Matriz completa de lo que puedes hacer solo y lo que requiere autorización: `do
 
 ## Documentación
 
-Índice: [`docs/ai/README.md`](docs/ai/README.md).
+Índice: [`docs/ai/README.md`](docs/ai/README.md). `docs/ai/auditoria/`, `readme/README_V*` y los ADR completos, solo si afectan al cambio: localiza con Grep y lee la parte relevante. **Nunca** omitas `09`, `10` ni `04` §0.
 
 | Doc | Contenido |
 |---|---|
@@ -73,7 +73,7 @@ Etiquetas: **[C]** confirmado · **[I]** inferido · **[?]** no verificable. No 
 - `totalUsuario` (pliegos buenos declarados), `pliegosIncorrectos` (v20.24) y `cantidadreal` (sensor) son **independientes**: ninguno se resta de otro.
 - La OT y la tarea se fijan al abrir (`marcajeactivo`) y el cierre las copia; no se recalculan (v20.25).
 - Improductivo = OP centinela `12345`. `cantidadreal = última cantpliegos − SUM(MT del ciclo de numOp+actividad+recurso)`: solo los posteriores (por `idrelacion`) al último MD/FINAL de la clave o a otra actividad en la máquina (v20.26, ADR `15`). La fila `F` suma las filas de operario de numOp+actividad+recurso sin `F` anteriores; la de un improductivo, solo su evento (v20.27).
-- Un improductivo **solo** se cierra con FINAL: pantalla y servidor (409 `TIPO_CIERRE_NO_PERMITIDO`, D-14, v20.27).
+- Un improductivo **solo** se cierra con FINAL: pantalla y servidor (409 `TIPO_CIERRE_NO_PERMITIDO`, `15` D-14, v20.27).
 - `catalogo` (ADR `16`): el cierre lo lee antes del MQTT (`tipoActividad` = 2 si la actividad es un motivo activo; si no, 1, v20.28) y `/iniciar-improductivo` rechaza motivos fuera de él y fija la OP 12345 (v20.29); error de BD → 409 `ERROR_BD_CATALOGO`. La pantalla carga los motivos del catálogo. Despliegue: migración → código → UPDATE histórico (`docs/ai/16` §6).
 - No hay autenticación en el servidor; los roles ADMIN/SU solo existen en CSS (R-05).
 - Las pruebas marcadas `caracterizacion` fijan el comportamiento **actual**, defectos incluidos. No cambies su expectativa sin una decisión aprobada.

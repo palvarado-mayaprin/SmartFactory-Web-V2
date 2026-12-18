@@ -1,5 +1,7 @@
 # 12 — Procedimiento de desarrollo, autonomía y mantenimiento
 
+Revisado contra `7aa95bd` el 2026-12-18.
+
 ## 0. Prioridad actual (desde 2026-11-13)
 
 **Desarrollo de funcionalidades frontend y backend**:
@@ -61,9 +63,9 @@ Si durante el trabajo aparece un riesgo mayor, se sube de nivel, se detiene lo a
    - `.venv-test\Scripts\python.exe -m pytest`, con pruebas nuevas según `11-pruebas.md` §6.
    - `py_compile` de los archivos tocados.
 8. **Revisar el diff y las regresiones.**
+   - Anota `git status` antes de verificar. Si aparecen cambios inesperados, no los descartes ni los incorpores: informa (§4).
    - Comprueba con `git -c safe.directory=… diff` que solo cambiaron los archivos previstos, que no aparecen credenciales y que no hay `print` de depuración.
    - Revisa los contratos de la UI.
-   - Anota `git status` antes de verificar. Si aparecen cambios inesperados, no los descartes ni los incorpores: informa (§4).
 9. **Actualizar la documentación** del área, más §0 de flujos si cambió el orden de efectos y el estado de R/P/M. `test_docs_referencias` debe pasar.
 10. **Entregar un resumen técnico**:
     - qué cambió (archivos);
@@ -111,7 +113,7 @@ Si durante el trabajo aparece un riesgo mayor, se sube de nivel, se detiene lo a
 - `static/js/app.js` es un script global sin módulos.
   - Para cambios pequeños, añade funciones siguiendo el estilo existente.
   - Para una pantalla nueva y grande, crea `static/js/<funcionalidad>.js` y cárgalo en `templates/index.html` **después** de `app.js`. Reutiliza `postJson`, `log`, `activarPaso`, `Swal` y los globales de estado.
-- Expón en `window` las funciones que se llamen desde `onclick` (patrón `app.js:1992-2156`).
+- Expón en `window` las funciones que se llamen desde `onclick` (patrón `app.js:2065-2229`).
 - Paneles con la clase `card`/`hidden`. Para la visibilidad por rol, usa `admin-only` / `su-admin-only` + `permission-hidden`.
   - **Esto solo oculta**: cualquier permiso real debe validarse en el backend.
 - **En código nuevo, escapa los datos** antes de interpolarlos en `innerHTML` (o usa `textContent`) (R-27).
@@ -135,14 +137,69 @@ Si durante el trabajo aparece un riesgo mayor, se sube de nivel, se detiene lo a
 - **Antes de un commit autorizado**: revisar el diff, comprobar que no hay datos sensibles y ejecutar las verificaciones del cambio. Si hay fallos, cambios inesperados o decisiones pendientes, no se hace el commit y se informa.
 - **Push**: autorizar un commit no autoriza el push. Se autoriza aparte, con su propio prompt (práctica actual, fuera de Git: `.trabajo-ia/despliegue/PROMPT_push_v*.md`).
 
-## 5. Mantenimiento de `docs/ai`
+## 5. Gobierno de la documentación
 
-- Cada cambio de comportamiento actualiza:
-  - el documento del área;
-  - §0 de `04-flujos-marcajes.md`, si cambia el orden de efectos;
-  - el estado en `09-riesgos.md` y `10-decisiones-pendientes.md`.
+### 5.1 Qué archivo manda
+
+| Archivo | Papel |
+|---|---|
+| `12` (este) | Manda en el procedimiento y la autonomía |
+| `CLAUDE.md` | Resumen corto, con las prohibiciones que deben cargarse siempre; el detalle va en `docs/ai/` |
+| `.claude/settings.json` | Aplica la matriz de §2 |
+
+Si discrepan, manda `12` y el otro se corrige en el mismo trabajo.
+
+### 5.2 Un dato, un sitio
+
+| Dato | Documento que manda |
+|---|---|
+| Estado de un riesgo | Su fila de `09` |
+| Estado de una pregunta | Su fila de `10`; la respuesta humana, con fecha y responsable, en `10` §4 |
+| Decisión | Su ADR (D-x) |
+| Versión | `main.py` y `readme/README_V{n}.md` |
+| Recuento de pruebas | `11` |
+| Orden de efectos | `04` §0 |
+
+- Los demás documentos **enlazan o citan el ID**, sin copiar el estado.
+- Al cambiar un estado, busca el ID (`grep -rn "R-39" docs CLAUDE.md`) y corrige todas las menciones **en el mismo trabajo**.
+
+### 5.3 Crear o ampliar
+
+- Antes de crear, busca si el tema ya tiene documento. Por defecto, se amplía el del área.
+- Archivo nuevo solo para un ADR, una auditoría fechada (`docs/ai/auditoria/`) o un procedimiento que se reutiliza por separado. Se enlaza desde `docs/ai/README.md`.
+
+### 5.4 Qué documentar según el nivel (§0.1)
+
+| Nivel | Qué se actualiza |
+|---|---|
+| Pequeño | Solo lo documentado que cambie |
+| Mediano | El documento del área y los estados R/P afectados |
+| Crítico | Además, el ADR o la decisión, `04` §0 si cambia el orden de efectos, `11` y los riesgos |
+
+Una propuesta sin aprobar no se escribe como vigente (cinco planos de `docs/ai/README.md`).
+
+### 5.5 Superado e histórico
+
+Primera línea de lo que deja de estar vigente:
+- Sección: `> **Superado el AAAA-MM-DD** por [fuente vigente](ruta#ancla). Se conserva como historia.`
+- Documento: `> **Histórico.** Estado vigente: [documento](ruta).`
+
+Se aplican solo al tocar un documento, sin reescribir el contenido histórico. `docs/ai/auditoria/` no se edita ni se marca: solo se añaden archivos fechados.
+
+### 5.6 Cabecera
+
+Todo documento nuevo, y uno existente cuando se revisa a fondo, lleva bajo el H1 `Revisado contra <commit> el AAAA-MM-DD` y, si es un ADR, su estado. La fecha solo se cambia si de verdad se revisó contra el código.
+
+### 5.7 Referencias y evidencias
+
+- Código: `archivo:línea` cuando sea estable; si no, `archivo::función`. `tests/test_docs_referencias.py` falla si alguna apunta a algo inexistente. Revisa a mano que siga señalando lo correcto.
 - No subas [I] o [?] a [C] sin evidencia citada.
-- Las respuestas humanas se anotan en `10-decisiones-pendientes.md` con fecha y responsable.
-- Referencias: `archivo:línea` cuando sea estable; si no, `archivo::función`. `tests/test_docs_referencias.py` falla si alguna apunta a algo inexistente. Revisa a mano que siga señalando lo correcto.
-- `docs/ai/auditoria/` es histórico: no se edita; se añaden archivos fechados.
-- `CLAUDE.md` se mantiene corto; el detalle va en `docs/ai/`.
+- Un documento versionado no depende de `.trabajo-ia/`: resume la cifra y la consulta que la respalda. La ruta es solo una referencia.
+- **Nunca** se versionan CSV ni logs con datos operativos.
+- Los D-x (y las propuestas C-x) son locales de su documento. Fuera de él se citan con su número: «`15` D-14». No se renumera nada.
+
+### 5.8 Formato de un ADR nuevo
+
+- **Secciones mínimas**: contexto, opciones, decisiones (D-x), regla resultante, orden de efectos, qué **no** cambia, plan por iteraciones, pruebas, riesgos y decisiones posteriores.
+- **Estados**: Propuesto → Aprobado → Implementado (versión) → Desplegado (fecha) → Superado.
+- `15` y `16` no se reestructuran.
