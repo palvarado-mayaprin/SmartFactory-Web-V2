@@ -31,7 +31,7 @@ SmartFactory Web v2 es la versión web de la app de escritorio PyQt (`../src`) p
 
 | Ruta | Rol |
 |---|---|
-| `main.py` | App FastAPI v20.25.0: monta `static/`, plantillas, 5 routers, `/`, `/api/health`, WS `/ws/marcajes` (83-106) y `/ws/mqtt` (109-131). Arranca y detiene MQTT en los eventos `startup`/`shutdown` (37-66). Añade `../src` a `sys.path` (11-13) |
+| `main.py` | App FastAPI (versión: `FastAPI(version=…)`): monta `static/`, plantillas, 5 routers, `/`, `/api/health`, WS `/ws/marcajes` (83-106) y `/ws/mqtt` (109-131). Arranca y detiene MQTT en los eventos `startup`/`shutdown` (37-66). Añade `../src` a `sys.path` (11-13) |
 | `config.py` | Carga `.env` desde el directorio actual, el del proyecto y el padre, sin sobrescribir variables existentes (14-41). Define 3 flags con valor por defecto **"1"** (50-52) |
 | `db/conexion.py` | Clases `dtbSmartFactory` (9-50), `dtbOptimus` (53-73), `dtbOptimus1` (76-109) y `dtbEntregasDiarias` (112-140). **Contiene credenciales en claro** |
 | `api/usuarios_api.py` | `/api/usuario/identificar-prueba` |

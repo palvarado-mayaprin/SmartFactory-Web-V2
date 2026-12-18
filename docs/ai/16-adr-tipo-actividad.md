@@ -2,10 +2,10 @@
 
 > **Estado: APROBADO (2026-12-15) por Pablo; iteración 1 en v20.28.0 (desplegada); iteración 2 en v20.29.0.**
 > - Es la aprobación que exige `CLAUDE.md` para tocar el cierre: añade una lectura antes del MQTT y una columna en los 3 INSERT de `resumenmarcajes`.
-> - Propuesto el 2026-12-09. Iteración 1 implementada el 2026-12-15 (`services/catalogo_service.py`, `tests/test_tipo_actividad.py`); revisada y desplegada el 2026-12-15/16 (migración, código y `UPDATE` histórico; R-39 cerrado). Iteración 2 implementada el 2026-12-16 (C-7…C-12 de Cowork; `api/catalogo_api.py`, `tests/test_motivos_improductivos.py`), pendiente de revisión independiente y despliegue.
+> - Propuesto el 2026-12-09. Iteración 1 implementada el 2026-12-15 (`services/catalogo_service.py`, `tests/test_tipo_actividad.py`); revisada y desplegada el 2026-12-15/16 (migración, código y `UPDATE` histórico; R-39 cerrado). Iteración 2 implementada el 2026-12-16 (C-7…C-12 de Cowork; `api/catalogo_api.py`, `tests/test_motivos_improductivos.py`), revisada el 2026-12-16 (APTA CON MENORES; R3-1…R3-7 corregidos en `2c0df2a`); pendiente de publicar y desplegar.
 > - D-1…D-9 son decisiones de Pablo (2026-12-07/09). C-1…C-6 son propuestas de Cowork que Pablo puede cambiar al revisar.
 > - Las **D-x de este documento son locales**: D-1…D-9 de `16`. Las del ADR de `cantidadreal` se citan como «`15` D-11».
-> - Migraciones preparadas, **no ejecutadas**: `migraciones/2026-12-09_catalogo_tipo_actividad.sql` (antes del código) y `migraciones/2026-12-09_tipo_actividad_historico.sql` (después del código).
+> - Migraciones **ejecutadas** el 2026-12-15/16 (Pablo, §6): `migraciones/2026-12-09_catalogo_tipo_actividad.sql` (antes del código) y `migraciones/2026-12-09_tipo_actividad_historico.sql` (después del código).
 >
 > Base: v20.27.0 + `0ccfe24`. Líneas = código de esa base. Análisis previo y resultados SQL de la fase 0: `.trabajo-ia/tipo-actividad/` (fuera de Git).
 

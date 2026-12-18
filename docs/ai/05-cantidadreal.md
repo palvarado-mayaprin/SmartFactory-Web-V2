@@ -6,7 +6,7 @@
 >
 > Ampliado el 2026-12-03 con el análisis del log y los resultados SQL (fases 2 y 3): causa raíz en **§9**; informe en `auditoria/2026-12-03-cantidades-negativas.md`.
 >
-> **Solución aprobada (fase 4a; P-31 → D-15)**: `15-adr-cantidadreal.md`. **Iteración 1 en v20.26.0** (2026-12-03, revisada y validada en MySQL): la resta de MT se acota al ciclo de OP + actividad + recurso (§1). **Iteración 2 en v20.27.0** (2026-12-03): fila `F` por OP + actividad + recurso sin `F` anteriores, `F` de improductivo limitada a su evento e improductivos solo con FINAL (D-14) (§1, §1.1). Las líneas citadas de `cierres_service.py` son las de v20.25.1 salvo donde se indica v20.26: en v20.26.0 las posteriores a la 351 se desplazan entre +17 y +24 (por ejemplo, 542 → 566, 870 → 894, 907 → 931). Confírmalas con Grep.
+> **Solución aprobada (fase 4a; P-31 → `15` D-15)**: `15-adr-cantidadreal.md`. **Iteración 1 en v20.26.0** (2026-12-03, revisada y validada en MySQL): la resta de MT se acota al ciclo de OP + actividad + recurso (§1). **Iteración 2 en v20.27.0** (2026-12-03): fila `F` por OP + actividad + recurso sin `F` anteriores, `F` de improductivo limitada a su evento e improductivos solo con FINAL (`15` D-14) (§1, §1.1). Las líneas citadas de `cierres_service.py` son las de v20.25.1 salvo donde se indica v20.26: en v20.26.0 las posteriores a la 351 se desplazan entre +17 y +24 (por ejemplo, 542 → 566, 870 → 894, 907 → 931). Confírmalas con Grep.
 
 ## 0. Mapa de lectores y escritores [C]
 
@@ -65,11 +65,11 @@ Filtros exactos [C]:
 SELECT SUM(cantidadreal), MIN(tiempoinicio), MAX(tiempofinal), SUM(duracion)
 FROM resumenmarcajes WHERE actividad=? AND numOp=? AND recurso=?
   AND (estado IS NULL OR estado <> 'F')                                       (filas de operario)
-  [solo OP 12345] AND idrelacion > frontera del evento                         (D-11)
+  [solo OP 12345] AND idrelacion > frontera del evento                         (15 D-11)
      frontera del evento = COALESCE(MAX(idrelacion) del mismo recurso: 'F' o MD de la clave,
                            o fila de operario (no 'F') de otra numOp/actividad, 0)
 ```
-Se calcula **después** de insertar la fila del operario, así que la incluye. Productivo: todas las filas de operario de la clave, de todos los ciclos (la última `F` es el total). Improductivo: solo el evento actual; con D-14 es la fila del FINAL. No filtra por MAC, OT ni fecha. El simulado (`sql_completo`) y el real usan la misma consulta. El resultado se inserta como fila `F` con `username='SMARTFACTORY'` **sin** comprobar si es negativo y **sin** diagnóstico. Hasta v20.26 sumaba **todas** las filas de numOp+actividad, `F` anteriores incluidas, sin recurso (R-13, CR-3).
+Se calcula **después** de insertar la fila del operario, así que la incluye. Productivo: todas las filas de operario de la clave, de todos los ciclos (la última `F` es el total). Improductivo: solo el evento actual; con `15` D-14 es la fila del FINAL. No filtra por MAC, OT ni fecha. El simulado (`sql_completo`) y el real usan la misma consulta. El resultado se inserta como fila `F` con `username='SMARTFACTORY'` **sin** comprobar si es negativo y **sin** diagnóstico. Hasta v20.26 sumaba **todas** las filas de numOp+actividad, `F` anteriores incluidas, sin recurso (R-13, CR-3).
 
 ### 1.1 Variantes [C]
 
@@ -79,7 +79,7 @@ Se calcula **después** de insertar la fila del operario, así que la incluye. P
 | **MD** | `'MD'` | último − ΣMT | No | Sí | Los MD **nunca** se restan después |
 | **MD pausa improductiva** | `'MD'`, `variable01=1` (612-617) | último − ΣMT | No | Sí | Solo MD (497-501). La UI lo fuerza (`app.js:494`) |
 | **MT** | `'MT'` | último − ΣMT (MT **anteriores**) | No | **No** | También borra `datossensados` (918). Devuelve `relevo_pendiente` (927-946) |
-| **Improductivo** (OP `12345`) | **Solo FINAL** (`NULL`) desde v20.27 (D-14): la UI solo ofrece FINAL y oculta la pausa improductiva (`app.js`, `mostrarPanelCierreMarcajeUsuario`); el servidor rechaza MD/MT con `TIPO_CIERRE_NO_PERMITIDO` antes de leer, publicar o escribir (409). Hasta v20.26 se permitían MD y MT | Misma fórmula con `numOp=12345`, `actividad`=motivo | Sí: solo las filas de operario del **evento** en su máquina (D-11, v20.27) | Sí | `pliegosIncorrectos=NULL`. ΣMT del ciclo en **su máquina** (v20.26; hasta v20.25.1, de toda la planta, R-12). Un improductivo que cruza el turno son dos eventos (D-14) |
+| **Improductivo** (OP `12345`) | **Solo FINAL** (`NULL`) desde v20.27 (`15` D-14): la UI solo ofrece FINAL y oculta la pausa improductiva (`app.js`, `mostrarPanelCierreMarcajeUsuario`); el servidor rechaza MD/MT con `TIPO_CIERRE_NO_PERMITIDO` antes de leer, publicar o escribir (409). Hasta v20.26 se permitían MD y MT | Misma fórmula con `numOp=12345`, `actividad`=motivo | Sí: solo las filas de operario del **evento** en su máquina (`15` D-11, v20.27) | Sí | `pliegosIncorrectos=NULL`. ΣMT del ciclo en **su máquina** (v20.26; hasta v20.25.1, de toda la planta, R-12). Un improductivo que cruza el turno son dos eventos (`15` D-14) |
 | **Sin datos de sensor** | — | `0 − ΣMT` | — | — | Tiempos = hora del servidor, duración 0 |
 | **Simulado** (`POST /simular-cierre`, `simular_cierre_marcaje`) | No escribe | Igual que el real | Texto con marcadores `<SUM(...)>` (648-653): **no calcula** el agregado | No | Sí escribe el log de negativos (§5). Sin llamadas desde la UI [C: `grep` en `static/`] |
 | **Real** (`POST /ejecutar-cierre-real`) | Escribe | El de la simulación | Calcula el agregado | FINAL/MD | Orden de efectos en §1.3 |
@@ -201,8 +201,8 @@ Valores inventados. Aritmética según el código **hasta v20.25.1** [C]; compor
 | # | Escenario | Resultado | Nivel | Evidencia |
 |---|---|---|---|---|
 | N1 | Filas MT de **otro recurso, usuario o fecha** con el mismo numOp+actividad | Hasta v20.25.1: se restan → negativo o infravalorado. **v20.26**: los de otro recurso o de un ciclo cerrado ya no se restan; los del mismo ciclo, sí (son del mismo contador) | **C** | *Corregido en la fase 3*: no es un "único evento". El log tiene **234 entradas** (2026-09-09 → 2026-12-02). Hay MT de otro recurso en 152 improductivos, pero N1 no es el escenario dominante en ningún caso (§9) |
-| N2 | Los improductivos comparten OP 12345 y motivo → **contaminación en toda la planta** | Hasta v20.25.1: negativos recurrentes. **v20.26**: la ΣMT se limita al ciclo en su máquina; 4772, 6466 y 8103 ya no se restan (D-10) | C | **183 casos** dominantes (Σ −3 880 592). Los 185 negativos improductivos salen de **3 filas MT**: 4772, 6466 y 8103 (§9.1, CR-2) |
-| N3 | MT → MD → reapertura de la misma OP y actividad: los MT anteriores siguen restando sobre un contador nuevo | Hasta v20.25.1: negativo o infravalorado. **v20.26**: el MD/FINAL es frontera; también un ciclo abandonado si la máquina hizo otra actividad (D-10, n=172) | C (fórmula; datos: `d.csv`) / I (contador) | **31 + 11** casos (los 11 venían de N3/N4). MD/FINAL entre los MT y el cierre confirmado en 24 casos con `d.csv` (§9.2, CR-1) |
+| N2 | Los improductivos comparten OP 12345 y motivo → **contaminación en toda la planta** | Hasta v20.25.1: negativos recurrentes. **v20.26**: la ΣMT se limita al ciclo en su máquina; 4772, 6466 y 8103 ya no se restan (`15` D-10) | C | **183 casos** dominantes (Σ −3 880 592). Los 185 negativos improductivos salen de **3 filas MT**: 4772, 6466 y 8103 (§9.1, CR-2) |
+| N3 | MT → MD → reapertura de la misma OP y actividad: los MT anteriores siguen restando sobre un contador nuevo | Hasta v20.25.1: negativo o infravalorado. **v20.26**: el MD/FINAL es frontera; también un ciclo abandonado si la máquina hizo otra actividad (`15` D-10, n=172) | C (fórmula; datos: `d.csv`) / I (contador) | **31 + 11** casos (los 11 venían de N3/N4). MD/FINAL entre los MT y el cierre confirmado en 24 casos con `d.csv` (§9.2, CR-1) |
 | N4 | MT → relevo: se reenvía el inicio; si el firmware reinicia el contador → (nuevo − MT) | Negativo o infravalorado | ? | P-01. **Ningún caso** confirmado en la fase 3: de los 12 N3/N4, 11 son N3 y el otro (n=172) resta un MT de hace 10 meses (§9.2) |
 | N5 | Sin filas DATOS (inicio no publicado, ESP apagado o desconectado, MQTT caído) **o error de MySQL en esa lectura** (E1) | 0, tiempos = ahora, duración 0; con MT previos → negativo | C | — |
 | N5b | Error de MySQL en la suma de MT (E1) | Se toma 0 → cantidad sobrevalorada | C (mecanismo) | — |
@@ -282,7 +282,7 @@ Lectura de `{ok, query, resultado}` (`_consultar_diagnostico` 133-148): `ok:fals
 ## 6. Esperado
 
 - **Regla aprobada** (Pablo, 2026-12-03; `15-adr-cantidadreal.md` §2-§3, D-4…D-13): un cierre resta solo los MT de la misma OP + actividad + recurso registrados después del último MD/FINAL de esa clave o de la última fila de otra actividad en la máquina. Sin truncar a 0 (R-S4). **Implementada en v20.26.0** (iteración 1). El texto de la regla en el diagnóstico está en `cierres_service.py:445-448`.
-- La fila `F` (D-5, D-6, D-11, D-15) e improductivos solo con FINAL (D-14): **implementados en v20.27.0** (iteración 2).
+- La fila `F` (`15` D-5, D-6, D-11, D-15) e improductivos solo con FINAL (`15` D-14): **implementados en v20.27.0** (iteración 2).
 
 ## 7. Riesgos al modificar
 
@@ -387,12 +387,12 @@ Una `F` negativa es rara (1 fila hoy). Lo habitual es una **`F` positiva pero fa
 
 | CR | Estado |
 |---|---|
-| CR-1 | **Mitigado**: frontera MD/FINAL de la clave y, para el ciclo abandonado, fila de otra actividad en la máquina (D-10) |
-| CR-2 | **Mitigado**: la ΣMT de un improductivo se limita al ciclo en su máquina (D-7) |
-| CR-3 | **Mitigado en v20.27.0** (iteración 2): la `F` excluye las `F` anteriores, filtra `recurso` y se recalcula desde las filas de operario; la de un improductivo es su evento. Las `F` históricas no se reescriben (D-8) |
-| CR-4 | 4772, 6466 y 8103 siguen en la tabla (D-8), pero ningún cierre futuro las resta (D-10) |
-| CR-5 | Fuera del ciclo en curso, las correcciones ya no influyen. Dentro de él siguen influyendo: aceptado (D-13) |
-| E1 | Sin cambios (proyecto de cierres pendientes, D-12) |
+| CR-1 | **Mitigado**: frontera MD/FINAL de la clave y, para el ciclo abandonado, fila de otra actividad en la máquina (`15` D-10) |
+| CR-2 | **Mitigado**: la ΣMT de un improductivo se limita al ciclo en su máquina (`15` D-7) |
+| CR-3 | **Mitigado en v20.27.0** (iteración 2): la `F` excluye las `F` anteriores, filtra `recurso` y se recalcula desde las filas de operario; la de un improductivo es su evento. Las `F` históricas no se reescriben (`15` D-8) |
+| CR-4 | 4772, 6466 y 8103 siguen en la tabla (`15` D-8), pero ningún cierre futuro las resta (`15` D-10) |
+| CR-5 | Fuera del ciclo en curso, las correcciones ya no influyen. Dentro de él siguen influyendo: aceptado (`15` D-13) |
+| E1 | Sin cambios (proyecto de cierres pendientes, `15` D-12) |
 
 Verificado con pruebas en `sqlite3` (`tests/test_cantidadreal_ciclo.py`) y con la equivalencia frente a `simular_regla.py` (233/234 entradas del log ≥ 0; 28/28 de §9.2). **Validado en MySQL** (fase 4c-1) [C]: los 6 casos y la consulta literal dan lo esperado; `actividad`, `estado` y `recurso` usan `utf8mb3_general_ci` PAD SPACE (sin distinguir mayúsculas ni espacios finales) y no hay variantes de escritura; la subconsulta se ejecuta una vez y recorre ~9 762 filas (coste ~1 000). La `F` de la iteración 2 está probada en `sqlite3` y frente a `agregado_f` de la simulación, **no** en MySQL (fase 4c-2).
 
