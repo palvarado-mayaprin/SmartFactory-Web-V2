@@ -41,6 +41,7 @@ Evita refactorizaciones generales que el requisito no necesite.
 8. **Revisar el diff y las regresiones.**
    - Comprueba con `git -c safe.directory=… diff` que solo cambiaron los archivos previstos, que no aparecen credenciales y que no hay `print` de depuración.
    - Revisa los contratos de la UI.
+   - Anota `git status` antes de verificar. Si aparecen cambios inesperados, no los descartes ni los incorpores: informa (§4).
 9. **Actualizar la documentación** del área, más §0 de flujos si cambió el orden de efectos y el estado de R/P/M. `test_docs_referencias` debe pasar.
 10. **Entregar un resumen técnico**:
     - qué cambió (archivos);
@@ -62,7 +63,7 @@ Evita refactorizaciones generales que el requisito no necesite.
 | | **Credenciales y conexiones**: `db/conexion.py`, `config.py`, `.env*`, `.bat` |
 | | **Arrancar** el backend o el servicio de huella; **instalar** paquetes |
 | | **Despliegues** productivos |
-| | **Commits y pushes**, salvo autorización expresa para la tarea |
+| | **Commits y pushes**: cada commit se autoriza uno a uno, nunca por adelantado; autorizar un commit no autoriza el push (§4) |
 
 `.claude/settings.json` refleja esta matriz como permisos (`allow`/`ask`/`deny`). Ante la duda, pregunta.
 
@@ -102,6 +103,15 @@ Evita refactorizaciones generales que el requisito no necesite.
 - No editar el histórico: `logs/`, `cambios_*.diff`, `resumen_cambios.txt`. Lo existente en `readme/` y `docs/ai/auditoria/` solo se amplía con archivos nuevos.
 - No copiar credenciales, hosts ni datos de logs fuera de la máquina.
 - No cambiar la configuración global de git.
+
+### Git y sesiones
+
+- **Rutas explícitas**: `git add <ruta>`, archivo por archivo. Nunca `git add .`, `git add -A` ni `git add --all`.
+- **Cambios ajenos**: los cambios que no son de la tarea no se descartan (`checkout`, `restore`, `reset`, `stash`, `clean`, `rm`) ni se incluyen en el commit. Se informa de ellos.
+- **Una sola sesión** de agente escribe en la carpeta a la vez. Al empezar, `git status`: si hay cambios no esperados, o entregas recientes en `.trabajo-ia/` que no son de esta sesión, el agente se detiene y pregunta.
+- **Entregas**: no se sobrescribe un `RESULTADO_*` ni un `REVISION_*` que ya exista. Se crea otro con sufijo (`_2`) y se avisa.
+- **Antes de un commit autorizado**: revisar el diff, comprobar que no hay datos sensibles y ejecutar las verificaciones del cambio. Si hay fallos, cambios inesperados o decisiones pendientes, no se hace el commit y se informa.
+- **Push**: autorizar un commit no autoriza el push. Se autoriza aparte, con su propio prompt (práctica actual, fuera de Git: `.trabajo-ia/despliegue/PROMPT_push_v*.md`).
 
 ## 5. Mantenimiento de `docs/ai`
 

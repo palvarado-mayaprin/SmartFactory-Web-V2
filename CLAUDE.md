@@ -17,7 +17,7 @@ Sistema web de **marcajes de producción en planta** (Mayaprin). Los operarios s
 - **No** arranques `uvicorn` ni los `.bat`, ni ejecutes con `venv\` nada que importe `config`/`db`/`services`. Las pruebas van **solo** en `.venv-test\`.
 - **No** te conectes a MySQL, Optimus ni MQTT. Sin migraciones ni DML real.
 - **No** cambies flags, `.env`, credenciales, `db/conexion.py`, `config.py` ni `.bat`.
-- **No** hagas commit ni push. Para git: `git -c safe.directory=D:/VSCODE/SMARTFACTORY/src_web …`.
+- **Git** (`git -c safe.directory=D:/VSCODE/SMARTFACTORY/src_web …`): sin commit ni push salvo autorización; nunca `git add .`; una sola sesión a la vez (`docs/ai/12-procedimiento-desarrollo.md` §4).
 - **No** modifiques ni reviertas el `OR recursoalternativo` de `services/marcajes_service.py:32` (P-09: versionado en un commit propio; semántica y columna aún por confirmar).
 - **No** edites el histórico (`logs/`, `cambios_*.diff`, `resumen_cambios.txt`). `readme/` y `docs/ai/auditoria/` solo se amplían.
 - **No** copies credenciales ni datos de `logs/` fuera de la máquina.
