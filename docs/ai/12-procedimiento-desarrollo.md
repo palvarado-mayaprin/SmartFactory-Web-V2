@@ -13,12 +13,32 @@
 **Postergado**: simulador MQTT, emulación de ESP e infraestructura de pruebas con sensores (`06-mqtt-sensores.md` §0).
 Evita refactorizaciones generales que el requisito no necesite.
 
+### 0.1 Niveles de riesgo
+
+El nivel depende del riesgo, no del tamaño. Se **suma** a la matriz de §2 y **nunca concede permisos**: una tarea pequeña que toca algo de «Requiere autorización» sigue necesitándola.
+
+| Nivel | Qué incluye |
+|---|---|
+| **Pequeño** | Textos, estilos, documentación puntual, pruebas nuevas sin cambio de código |
+| **Mediano** | Funcionalidad delimitada en pantalla, API o servicio, **sin** tocar escrituras en BD, MQTT, cálculos de cantidades o tiempos, identificación ni configuración |
+| **Crítico** | Apertura y cierres de marcajes, `cantidadreal` y fila `F`, MQTT y sensores, SQL de escritura, esquema y migraciones, `db/`, `config.py`, identificación y huella, despliegue y cualquier cosa que escriba en producción |
+
+Si durante el trabajo aparece un riesgo mayor, se sube de nivel, se detiene lo afectado y se informa.
+
+**Revisión independiente**: obligatoria en el nivel crítico y, en cualquier nivel, si hay fallos, riesgos o discrepancias relevantes.
+- La hace una sesión nueva, en solo lectura, con el diff `<base>..HEAD`, los criterios de aceptación iniciales y el ADR, si lo hay.
+- El revisor se forma su opinión **antes** de leer el `RESULTADO_*` de la implementación.
+- El veredicto se mide contra los criterios fijados al inicio. Un defecto nuevo se registra como hallazgo; si afecta a datos de producción, cantidades o MQTT, **bloquea** aunque no estuviera en los criterios.
+
 ## 1. Procedimiento obligatorio (10 pasos)
 
 1. **Interpretar el requerimiento.**
    - Reformúlalo en una o dos frases: qué ve o hace el usuario y qué cambia en los datos.
    - Si hay ambigüedad que cambie la solución, pregunta. Si no, elige el valor por defecto obvio y decláralo.
+   - Declara el nivel de riesgo (§0.1). En mediano y crítico, también el alcance, los criterios de aceptación y qué **no** cambia. En pequeño basta una línea.
 2. **Consultar la documentación**: `CLAUDE.md`, el documento del área, `09-riesgos.md` y `10-decisiones-pendientes.md`. Comprueba si el requisito toca una P-xx abierta.
+   - Antes de preguntar, consulta `10-decisiones-pendientes.md` §4 y el ADR del área: no vuelvas a pedir lo que ya está decidido.
+   - **Límite**: las autorizaciones para escribir en producción, ejecutar migraciones, arrancar servicios, hacer commit o hacer push **nunca se reutilizan**. Valen solo para la tarea en que se dieron.
 3. **Localizar código y dependencias.**
    - Grep de funciones, endpoints e IDs del DOM.
    - Traza UI (`app.js`/`index.html`) → endpoint (`api/`) → servicio → SQL/MQTT → memoria/WebSocket.
@@ -30,6 +50,8 @@ Evita refactorizaciones generales que el requisito no necesite.
    - payloads MQTT;
    - `resumenmarcajes`;
    - varios backends (P-02).
+
+   La evaluación termina con el nivel asignado (§0.1): confirma o sube el declarado en el paso 1.
 5. **Diseñar una solución simple y compatible.**
    - Reutiliza los patrones existentes (§3).
    - Para lo nuevo, mejor añadir que modificar.

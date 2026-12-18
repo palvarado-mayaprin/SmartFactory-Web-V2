@@ -80,10 +80,10 @@ Etiquetas: **[C]** confirmado · **[I]** inferido · **[?]** no verificable. No 
 
 ## Procedimiento obligatorio (detalle: `docs/ai/12-procedimiento-desarrollo.md` §1)
 
-1. Interpretar el requerimiento.
+1. Interpretar el requerimiento y declarar su nivel de riesgo: pequeño, mediano o crítico (`12` §0.1).
 2. Consultar la documentación del área, los riesgos y las decisiones pendientes.
 3. Localizar el código y los llamadores (UI → API → servicio → SQL/MQTT → memoria/WS).
-4. Evaluar impacto y riesgos con la matriz de autonomía.
+4. Evaluar impacto y riesgos con la matriz de autonomía y confirmar el nivel; lo crítico exige revisión independiente.
 5. Diseñar la solución más simple y compatible, reutilizando patrones.
 6. Implementar solo lo necesario.
 7. Pruebas: `.venv-test\Scripts\python.exe -m pytest` + pruebas nuevas.
