@@ -51,7 +51,7 @@ Si durante el trabajo aparece un riesgo mayor, se sube de nivel, se detiene lo a
    - el orden de efectos (`04-flujos-marcajes.md` §0);
    - payloads MQTT;
    - `resumenmarcajes`;
-   - varios backends (P-02).
+   - otros procesos que escriben a la vez, como el servicio `SmartFactoryMQTT` (P-02, R-41).
 
    La evaluación termina con el nivel asignado (§0.1): confirma o sube el declarado en el paso 1.
 5. **Diseñar una solución simple y compatible.**

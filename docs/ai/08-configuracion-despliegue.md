@@ -48,8 +48,9 @@
 ## 5. Despliegue
 
 - **[C]** Cada PC con lector ejecuta el servicio de huella local (README_V20, README_V20_12).
-- **[I]** Cada PC también ejecuta su propio backend, por el CORS de la huella y el host 127.0.0.1. README_V20 contempla un "servidor central" que la configuración actual no permite sin cambios. **Pendiente de confirmar con Pablo** (P-02): el checklist de despliegue de v20.27 actualiza el backend en cada PC, pero los de v20.28 y v20.29 actualizan un **servidor productivo**.
-- **[?]** Número de PCs, si la app PyQt sigue en uso en paralelo, y cómo se actualiza el código en cada PC.
+- **[C, declarado por Pablo el 2026-12-18]** En producción, el **backend web corre en un solo servidor**. Las PC de planta abren la web de ese servidor; cada PC con lector ejecuta solo el servicio de huella local.
+- **[?]** Los `.bat` piloto (backend en `--host 127.0.0.1`) y el CORS de la huella (solo `127.0.0.1:8000` y `localhost:8000`) no explican por sí solos ese despliegue: falta saber cómo arranca el backend en el servidor y cómo acepta la huella una página servida desde él.
+- **[?]** Número de PCs, si la app PyQt sigue en uso en paralelo, y cómo se actualiza el servicio de huella en cada PC.
 - **Versión**: la vigente está en `main.py` (`FastAPI(version=…)` y `/api/health`). Cada versión documenta sus cambios en `readme/README_V*.md`.
 
 ### 5.1 Plantilla de despliegue

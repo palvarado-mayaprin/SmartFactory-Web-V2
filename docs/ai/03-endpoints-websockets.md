@@ -1,6 +1,6 @@
 # 03 — Endpoints HTTP y WebSockets
 
-> **[C] Ningún endpoint exige autenticación ni autorización.** Los roles ADMIN/SU solo ocultan botones en el navegador. Cualquiera que llegue al puerto 8000 puede invocar cualquier ruta (R-05). Por defecto uvicorn escucha en `127.0.0.1` (`iniciar_backend_piloto.bat`), lo que limita el acceso a la propia PC [C]. Si alguna instalación cambió el host, es [?].
+> **[C] Ningún endpoint exige autenticación ni autorización.** Los roles ADMIN/SU solo ocultan botones en el navegador. Cualquiera que llegue al puerto 8000 puede invocar cualquier ruta (R-05). Por defecto uvicorn escucha en `127.0.0.1` (`iniciar_backend_piloto.bat`), lo que limita el acceso a la propia PC [C]. Eso es el piloto: en producción, las PC de planta abren la web de un servidor (`08-configuracion-despliegue.md` §5), así que el backend es accesible desde otras PC [I]; con qué host y qué protección, [?].
 
 Leyenda de **Efecto**: L = solo lectura · M = escribe en la memoria del proceso · BD = escribe en MySQL · MQTT = publica al ESP · WS = broadcast.
 

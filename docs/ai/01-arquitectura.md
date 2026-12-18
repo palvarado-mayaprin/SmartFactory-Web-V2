@@ -25,7 +25,7 @@ SmartFactory Web v2 es la versión web de la app de escritorio PyQt (`../src`) p
 - **[C]** Los dos servicios se arrancan con `iniciar_todo_piloto.bat`.
 - **[C]** El navegador habla **directamente** con el servicio de huella (`static/js/app.js:63,86`).
 - **[C]** El CORS de la huella solo admite el origen `127.0.0.1:8000` y `localhost:8000` (`huella_local/main.py:55-64`).
-- **[I]** Se despliega **un backend por PC de marcaje**. Lo sugieren el CORS, que los `.bat` escuchen en 127.0.0.1 y la evidencia de filas duplicadas (ver `10-decisiones-pendientes.md` P-02). **No está confirmado.**
+- El diagrama y los `.bat` son la configuración **piloto**, con backend y huella en la misma PC. En producción hay **un solo servidor** para el backend (`08-configuracion-despliegue.md` §5).
 
 ## 3. Estructura del repositorio
 

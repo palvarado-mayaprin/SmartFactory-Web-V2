@@ -93,8 +93,8 @@ Existe un **segundo parser**, más laxo, solo para la vista en memoria: `marcaje
 - **Hecho [C]**: `datossensados.idmensaje` no tiene UNIQUE, así que `INSERT IGNORE` no deduplica (README_V14 lo advertía).
 - **Hecho [C]**: en una muestra de 200 mensajes de esa MAC, este proceso los registró como insertados una sola vez cada uno en `mqtt_persistencia.log`.
 - **Hecho [C]**: la app PyQt heredada inserta en `datossensados` **sin** la columna `idmensaje` (`../src/servicios/mqtt_conexion.py:344`).
-- **Hipótesis [I], NO confirmada**: había otro proceso con este mismo código insertando, por ejemplo un segundo backend en otra PC. Otras explicaciones no descartadas:
-  - Otra instancia en la misma PC.
+- **Causa probable [I fuerte]**: el servicio paralelo `SmartFactoryMQTT` (R-41, P-02). Un backend por PC queda descartado: en producción corre en un solo servidor (`08-configuracion-despliegue.md` §5). Otras explicaciones no descartadas:
+  - Otra instancia en el mismo servidor.
   - Otra herramienta que también rellene `idmensaje`.
   - Reentregas del broker a otro suscriptor.
   - Verificación pendiente en P-02.
