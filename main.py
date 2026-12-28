@@ -23,7 +23,7 @@ from realtime.mqtt_websocket_manager import mqtt_ws_manager
 from services.marcajes_estado_service import listar_marcajes_activos_simulados
 from services.mqtt_service import mqtt_monitor
 
-app = FastAPI(title="SmartFactory Web", version="20.29.1")
+app = FastAPI(title="SmartFactory Web", version="20.30.0")
 
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")

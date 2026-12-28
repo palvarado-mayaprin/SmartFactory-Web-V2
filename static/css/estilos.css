@@ -103,6 +103,7 @@ h2 {
 .panel {
     display: grid;
     gap: 16px;
+    align-content: start;
 }
 
 .card {
@@ -338,7 +339,7 @@ button:hover {
 
 .active-marks {
     display: grid;
-    gap: 10px;
+    gap: 16px;
     margin-top: 10px;
 }
 
@@ -621,6 +622,26 @@ body[data-role="SU"] .su-admin-only.live-card {
     background: #991b1b;
 }
 
+/* v20.30: espacio al final de la página para que "Cancelar" no tape el último control. */
+.app {
+    padding-bottom: 72px;
+}
+
+/* v20.30: en una columna, "Cancelar" queda sobre una franja propia y nunca sobre las tarjetas. */
+@media (max-width: 850px) {
+    body::after {
+        content: "";
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 88px;
+        z-index: 998;
+        background: var(--bg);
+        border-top: 1px solid var(--border);
+    }
+}
+
 .manual-identification-admin {
     margin-top: 18px;
     padding-top: 16px;
@@ -687,4 +708,91 @@ body[data-role="SU"] .su-admin-only.live-card {
     box-sizing: border-box !important;
     margin-left: auto !important;
     margin-right: auto !important;
+}
+
+/* =============================
+   Marcajes activos para el operario v20.30
+   ============================= */
+.mark-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+/* Franja de identificación: ancla para que cada operario localice su marcaje. */
+.active-mark {
+    overflow: hidden;
+}
+
+.mark-owner {
+    margin: -10px -10px 0;
+    padding: 2px 10px 12px;
+    background: var(--primary);
+    color: #ffffff;
+}
+
+.mark-owner .mark-label {
+    color: #cbd5e1;
+}
+
+.mark-owner .mark-icon {
+    stroke: #5eead4;
+}
+
+.mark-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.mark-label {
+    font-size: 12px;
+    color: #526077;
+}
+
+.mark-op {
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.mark-activity {
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.mark-time {
+    margin: 10px -2px 0;
+    padding: 8px;
+    border-radius: 10px;
+    background: #dff3ef;
+}
+
+.mark-time .mark-label {
+    color: #115e59;
+}
+
+.mark-elapsed {
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #134e4a;
+}
+
+.mark-detail {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border);
+}
+
+.active-mark .close-mark-btn {
+    font-size: 15px;
 }

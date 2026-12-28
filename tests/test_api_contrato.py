@@ -22,6 +22,7 @@ def test_inicio_versiona_css_y_js_locales(cliente):
         f"/static/css/estilos.css?v={version}",
         f"/static/js/cierre_validacion.js?v={version}",
         f"/static/js/resolucion_ot.js?v={version}",
+        f"/static/js/tiempo_marcaje.js?v={version}",
         f"/static/js/app.js?v={version}",
     ]
     assert f"SmartFactory Web · v{version}<" in r.text

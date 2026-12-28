@@ -75,6 +75,7 @@ Columnas de `resumenmarcajes` que la web **no escribe** [C]: `enviado`, `producc
   - **Columnas de la OT fijada al abrir** (migración aplicada en producción por el usuario, informada el 2026-11-24; `14-resolucion-ot.md` §2.4), todas nulables: `wo_number INT`, `tk_id INT`, `estadoResolucion VARCHAR(12)` (`AUTOMATICA`/`ELEGIDA`/`SIN_TAREA`) y `tituloOt VARCHAR(60)`.
   - Escriben: las aperturas productiva, improductiva (`SIN_TAREA`) y de relevo (heredadas). Las rutas sin resolución (`preparar-inicio`/`simular-inicio`, solo vista previa) dejan `NULL`.
   - Lee: `cierres_service::_obtener_ot_fijada`, que copia `wo_number`/`tk_id` a `resumenmarcajes` (fila del operario y fila `F`). `listar_marcajes_activos_bd` **no** las lee (la memoria no las conoce).
+  - **`fechaApertura DATETIME NULL DEFAULT CURRENT_TIMESTAMP`** (v20.30, decisión de Pablo del 2026-12-28; migración `migraciones/2026-12-28_marcajeactivo_fecha_apertura.sql`, pendiente de ejecutar **antes** del despliegue). La pone MySQL: el INSERT de la apertura no la menciona. `NULL` = marcaje abierto antes de la migración. La lee solo `listar_marcajes_activos_bd`, como segundos transcurridos (`TIMESTAMPDIFF` con `NOW()`), para no depender de la zona horaria de MySQL. Se pierde al cerrar (DELETE): no se copia a `resumenmarcajes` y no decide P-34.
 - `datossensados`: tabla **temporal operativa**. Se limpia al cerrar (README_V20 "Notas importantes").
 - `mensajes_mqtt`: **histórico permanente** (README_V20).
 - `resumenmarcajes`: resultado contable de cada marcaje. La fila `F` es el agregado de la actividad.

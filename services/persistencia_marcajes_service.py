@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -80,9 +80,22 @@ def construir_marcaje_estado_desde_valores(valores: dict[str, Any], modo: str = 
     }
 
 
+def _fecha_inicio_desde_segundos(segundos: Any) -> str | None:
+    """
+    Hora de apertura en el reloj de este servidor, a partir de los segundos que lleva abierto
+    según MySQL. Así no importa que MySQL y el backend tengan zonas horarias distintas.
+    None = marcaje abierto antes de la migración 2026-12-28 (sin fechaApertura).
+    """
+    if segundos is None:
+        return None
+    apertura = datetime.now() - timedelta(seconds=int(segundos))
+    return apertura.strftime("%Y-%m-%d %H:%M:%S")
+
+
 def listar_marcajes_activos_bd() -> list[dict[str, Any]]:
     query = """
-        SELECT numOp, descrip, cantidad, recurso, actividad, username, topic, produccionUnidad
+        SELECT numOp, descrip, cantidad, recurso, actividad, username, topic, produccionUnidad,
+               TIMESTAMPDIFF(SECOND, fechaApertura, NOW()) AS segundosAbierto
         FROM smartfactory.marcajeactivo
         ORDER BY username, recurso, numOp
     """
@@ -103,7 +116,9 @@ def listar_marcajes_activos_bd() -> list[dict[str, Any]]:
             "topic": fila[6],
             "produccionUnidad": fila[7] if len(fila) > 7 else None,
         }
-        marcajes.append(construir_marcaje_estado_desde_valores(valores, modo="REAL_BD"))
+        marcaje = construir_marcaje_estado_desde_valores(valores, modo="REAL_BD")
+        marcaje["fecha_inicio"] = _fecha_inicio_desde_segundos(fila[8] if len(fila) > 8 else None)
+        marcajes.append(marcaje)
 
     return marcajes
 

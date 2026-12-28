@@ -42,8 +42,8 @@
 - Permisos que devuelve: `SU` → marcajes; `ADMIN` → marcajes, MQTT y admin.
 - **Solo se aplican en el navegador** (`aplicarVisibilidadPorRol`, `app.js:2085-2100`). Recargar la página pierde el modo elevado.
 - Capacidades en la UI:
-  - **SU/ADMIN**: "Cierre SU/ADMIN" de cualquier marcaje sin huella.
-  - **ADMIN**: identificación manual, panel MQTT (conectar/detener), log de eventos, "Identificar otro usuario".
+  - **SU/ADMIN**: "Cierre SU/ADMIN" de cualquier marcaje sin huella; "Detalle técnico" de cada marcaje activo (v20.30). El operario ve código y máquina, OP, actividad, tiempo abierto y "Preparar cierre".
+  - **ADMIN**: identificación manual, panel MQTT (conectar/detener), log de eventos, "Identificar otro usuario", "Sincronizar BD" (v20.30).
 
 ## 4. Esperado, problemas y pendientes
 

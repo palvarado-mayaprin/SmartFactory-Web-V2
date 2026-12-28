@@ -160,6 +160,7 @@ En Optimus no existen las actividades COMIDA/MANTO/… → `wo_number=0, tk_id=0
 **UI** `app.js::ejecutarCierreRealMarcajeActivoDelUsuario` (670-682) → `procesarCierreRealMarcajeActivoDelUsuario` (684-854):
 0. (v20.24) `cierreEnCurso` impide un segundo envío mientras el primero no termina (doble clic).
 1. Toma `tipoCierreMarcaje` (por defecto **FINAL**, `index.html:122`) y `totalUsuarioCierre` (vacío → 0).
+   - (v20.30) `mostrarPanelCierreMarcajeUsuario` abre siempre en FINAL y con el total vacío, con huella, código manual o cierre SU/ADMIN. Antes conservaba el tipo y el total del cierre anterior si no se recargaba la página.
    - (v20.27, `15` D-14) En OP 12345, `mostrarPanelCierreMarcajeUsuario` oculta y deshabilita MD y MT, fija FINAL y oculta el botón *PAUSA POR ACTIVIDAD IMPRODUCTIVA* (`#botonPausaImproductiva`).
    - (v20.24) Toma `pliegosIncorrectosCierre` (empieza en 0 cada vez que se muestra el panel) y lo valida con `validarPliegosIncorrectos` (`static/js/cierre_validacion.js`): entero ≥ 0, sin decimales; vacío → 0. Si no es válido, avisa y no continúa. En OP 12345 el campo está oculto y se envía `null`.
 2. Si el marcaje es 12345, consulta antes el contexto de retorno (§5.3).
@@ -303,8 +304,8 @@ En Optimus no existen las actividades COMIDA/MANTO/… → `wo_number=0, tk_id=0
 
 | Evento | Efecto |
 |---|---|
-| Carga o recarga de **cualquier** pestaña | `POST sincronizar-desde-bd` → `reemplazar_estado_marcajes(listar_marcajes_activos_bd())`. **Reemplaza toda la memoria** del proceso y la envía a sus pestañas. Se pierden los contadores MQTT en vivo |
-| …si falla la lectura | `listar_marcajes_activos_bd` devuelve `[]` → **memoria vacía** y "Sin marcajes activos" en pantalla. Los bloqueos por BD siguen funcionando (R-07) |
+| Carga o recarga de **cualquier** pestaña | `POST sincronizar-desde-bd` → `reemplazar_estado_marcajes(listar_marcajes_activos_bd())`. **Reemplaza toda la memoria** del proceso y la envía a sus pestañas. Se pierden los contadores MQTT en vivo. Desde v20.30, la hora de apertura se conserva (`marcajeactivo.fechaApertura`); antes, cada sincronización la sustituía por la hora actual |
+| …si falla la lectura | `listar_marcajes_activos_bd` devuelve `[]` → **memoria vacía** y "Sin marcajes activos" en pantalla. Los bloqueos por BD siguen funcionando (R-07). También ocurre si v20.30 se despliega sin la columna `fechaApertura` |
 | Apertura o cierre en este proceso | Actualiza la memoria y envía el broadcast |
 | Apertura o cierre en **otro** proceso (otra PC [I] o PyQt [?]) | Este proceso no se entera hasta que sincroniza: tarjetas obsoletas y falsos `RECURSO_O_TOPIC_MEMORIA` |
 | `consultar_marcaje_activo` | **Prioriza la memoria**: un marcaje obsoleto hace que el operario "tenga" un marcaje inexistente; el cierre fallará con 409 `NO_ENCONTRADO` |

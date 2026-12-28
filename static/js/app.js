@@ -253,7 +253,8 @@ async function identificarUsuario() {
                 icon: "info",
                 title: `Bienvenido/a ${nombreUsuario}`,
                 text: "Tienes un marcaje activo. Por favor selecciona cómo deseas cerrar la actividad.",
-                confirmButtonText: "Continuar"
+                confirmButtonText: "Continuar",
+                returnFocus: false // al devolver el foco al botón, la página se alejaría del panel
             });
 
             mostrarPanelCierreMarcajeUsuario(marcajeActivoUsuario);
@@ -340,6 +341,10 @@ function mostrarPanelCierreMarcajeUsuario(marcaje) {
         <strong>Modo:</strong> ${marcaje.modo || "No especificado"}
     `;
 
+    // v20.30: el total empieza vacío en cada cierre; no se arrastra el del operario anterior.
+    const inputTotalUsuario = document.getElementById("totalUsuarioCierre");
+    if (inputTotalUsuario) inputTotalUsuario.value = "";
+
     // Pliegos incorrectos (v20.24): siempre empieza en 0; no aplica a tiempos improductivos (OP 12345).
     const esImproductivo = String(marcaje.numOp || "") === "12345";
     const inputPliegosIncorrectos = document.getElementById("pliegosIncorrectosCierre");
@@ -355,11 +360,14 @@ function mostrarPanelCierreMarcajeUsuario(marcaje) {
             opcion.hidden = noPermitida;
             opcion.disabled = noPermitida;
         }
-        if (esImproductivo) selectTipoCierre.value = "FINAL";
+        // v20.30: siempre empieza en FINAL; no se arrastra el tipo del cierre anterior.
+        selectTipoCierre.value = "FINAL";
     }
     document.getElementById("botonPausaImproductiva")?.classList.toggle("hidden", esImproductivo);
 
     card.classList.remove("hidden");
+    // v20.30: con varios marcajes activos, el panel queda fuera de la pantalla.
+    card.scrollIntoView({ block: "start" });
 }
 
 async function cerrarMarcajeActivoDelUsuario() {
@@ -1698,6 +1706,20 @@ function conectarWebSocketMarcajes() {
     }
 }
 
+const ICONOS_MARCAJE = {
+    operario: `<svg class="mark-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"/></svg>`,
+    maquina: `<svg class="mark-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21V10l6 4v-4l6 4V4h5v17z"/><path d="M7 17.5h2M13 17.5h2"/></svg>`,
+    op: `<svg class="mark-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/></svg>`,
+    actividad: `<svg class="mark-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><path d="M6 18H3V9h18v9h-3"/><path d="M6 14h12v7H6z"/></svg>`,
+    tiempo: `<svg class="mark-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`
+};
+
+function actualizarTiemposMarcajes() {
+    document.querySelectorAll(".mark-elapsed").forEach((elemento) => {
+        elemento.textContent = textoTiempoAbierto(elemento.dataset.inicio);
+    });
+}
+
 function renderMarcajesActivos(marcajes) {
     const contenedor = document.getElementById("marcajesActivos");
 
@@ -1716,20 +1738,58 @@ function renderMarcajesActivos(marcajes) {
         const tarjeta = document.createElement("div");
         tarjeta.className = "active-mark";
         tarjeta.innerHTML = `
-            <strong>${escaparHtml(marcaje.username)} · ${escaparHtml(marcaje.recurso)}</strong>
-            <span>OP: ${escaparHtml(marcaje.numOp)}</span>
-            <span>Actividad: ${escaparHtml(marcaje.actividad)}</span>
-            <span>Inicio: ${escaparHtml(marcaje.fecha_inicio)}</span>
-            <span>MAC: ${escaparHtml(marcaje.mac || "No detectada")}</span>
-            <span>Conteo MQTT: ${marcaje.conteo_mqtt_actual ?? 0}</span>
-            <span>Último delta: ${marcaje.delta_ultimo_mensaje ?? 0}</span>
-            <span>Mensajes asociados: ${marcaje.mensajes_mqtt_asociados ?? 0}</span>
-            <span>Último MQTT: ${escaparHtml(marcaje.ultimo_mqtt_fecha_hora || "Sin datos")}</span>
-            ${marcaje.ultima_advertencia_mqtt ? `<span class="mark-warning">${escaparHtml(marcaje.ultima_advertencia_mqtt)}</span>` : ""}
-            <span>Modo: ${escaparHtml(marcaje.modo)}</span>
+            <div class="mark-owner">
+                <div class="mark-row">
+                    ${ICONOS_MARCAJE.operario}
+                    <div>
+                        <div class="mark-label">Operario</div>
+                        <div class="mark-op">${escaparHtml(marcaje.username)}</div>
+                    </div>
+                </div>
+                <div class="mark-row">
+                    ${ICONOS_MARCAJE.maquina}
+                    <div>
+                        <div class="mark-label">Máquina</div>
+                        <div class="mark-activity">${escaparHtml(marcaje.recurso)}</div>
+                    </div>
+                </div>
+            </div>
+            <div class="mark-row">
+                ${ICONOS_MARCAJE.op}
+                <div>
+                    <div class="mark-label">OP</div>
+                    <div class="mark-op">${escaparHtml(marcaje.numOp)}</div>
+                </div>
+            </div>
+            <div class="mark-row">
+                ${ICONOS_MARCAJE.actividad}
+                <div>
+                    <div class="mark-label">Actividad</div>
+                    <div class="mark-activity">${escaparHtml(marcaje.actividad)}</div>
+                </div>
+            </div>
+            <div class="mark-row mark-time">
+                ${ICONOS_MARCAJE.tiempo}
+                <div>
+                    <div class="mark-label">Abierta hace</div>
+                    <div class="mark-elapsed" data-inicio="${escaparHtml(marcaje.fecha_inicio || "")}">${escaparHtml(textoTiempoAbierto(marcaje.fecha_inicio))}</div>
+                </div>
+            </div>
+
+            <div class="mark-detail su-admin-only permission-hidden">
+                <span class="mark-close-title">Detalle técnico</span>
+                <span>Inicio: ${escaparHtml(marcaje.fecha_inicio || "Sin hora")}</span>
+                <span>MAC: ${escaparHtml(marcaje.mac || "No detectada")}</span>
+                <span>Conteo MQTT: ${marcaje.conteo_mqtt_actual ?? 0}</span>
+                <span>Último delta: ${marcaje.delta_ultimo_mensaje ?? 0}</span>
+                <span>Mensajes asociados: ${marcaje.mensajes_mqtt_asociados ?? 0}</span>
+                <span>Último MQTT: ${escaparHtml(marcaje.ultimo_mqtt_fecha_hora || "Sin datos")}</span>
+                ${marcaje.ultima_advertencia_mqtt ? `<span class="mark-warning">${escaparHtml(marcaje.ultima_advertencia_mqtt)}</span>` : ""}
+                <span>Modo: ${escaparHtml(marcaje.modo)}</span>
+            </div>
 
             <div class="mark-close-section mark-close-general">
-                <span class="mark-close-title">Cierre general</span>
+                <span class="mark-close-title su-admin-only permission-hidden">Cierre general</span>
                 <span class="mark-close-note">Solo el dueño del marcaje podrá cerrarlo con huella.</span>
                 <button class="close-mark-btn" onclick="prepararCierreGeneralDesdeMarcajeActivo()">Preparar cierre</button>
             </div>
@@ -1876,6 +1936,7 @@ cargarMarcajesActivosIniciales();
 cargarSelectorImproductivo();
 conectarWebSocketMarcajes();
 aplicarVisibilidadPorRol();
+setInterval(actualizarTiemposMarcajes, 30000);
 
 // =============================
 // MQTT en vivo - fase v13

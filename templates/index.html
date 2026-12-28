@@ -51,7 +51,7 @@
                         <span id="wsEstado" class="ws-pill">WS pendiente</span>
                     </div>
                     <p class="live-note">Marcajes abiertos actualmente en planta.</p>
-                    <div class="button-row compact-buttons">
+                    <div class="button-row compact-buttons admin-only permission-hidden">
                         <button class="small-action" onclick="sincronizarMarcajesDesdeBd()">Sincronizar BD</button>
                     </div>
                     <div id="marcajesActivos" class="active-marks">
@@ -205,6 +205,7 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="/static/js/cierre_validacion.js?v={{ version }}"></script>
     <script src="/static/js/resolucion_ot.js?v={{ version }}"></script>
+    <script src="/static/js/tiempo_marcaje.js?v={{ version }}"></script>
     <script src="/static/js/app.js?v={{ version }}"></script>
 </body>
 </html>
