@@ -104,5 +104,5 @@ Elige por riesgo. No dupliques lo que ya está cubierto.
 ## 7. Límites conocidos
 
 - El doble de BD no ejecuta SQL: verifica **qué** se envía, no que sea válido en MySQL. La validez real requiere la BD de desarrollo (M-15). El patrón `sqlite3` (§4.1) prueba la semántica de consultas portables, pero no la collation ni el rendimiento de MySQL (la ΣMT de v20.26 se validó en MySQL en la fase 4c-1; la `F` de v20.27, aún no).
-- `app.js` es un script con efectos al cargar (fetch y WebSocket); probarlo entero exigiría jsdom y dobles de red. No se justifica hoy.
+- `app.js` es un script con efectos al cargar (fetch y WebSocket); probarlo entero exigiría jsdom y dobles de red. No se justifica hoy. La pantalla completa se valida con Playwright contra el backend local, que escribe en producción y exige autorización: [17-validacion-local-e2e.md](17-validacion-local-e2e.md).
 - El verificador de documentación comprueba rangos, no semántica. La revisión humana sigue siendo necesaria (`12-procedimiento-desarrollo.md` §5).

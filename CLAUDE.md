@@ -39,7 +39,7 @@ Matriz completa de lo que puedes hacer solo y lo que requiere autorización: `do
 | OP, recursos, actividades (Optimus) | `services/ordenes_service.py` |
 | Identificación y usuarios elevados | `services/usuarios_service.py`, `services/auth_service.py`, `huella_local/main.py` |
 | UI | `static/js/app.js`, `templates/index.html`, `static/css/estilos.css` |
-| Pruebas | `tests/` (dobles en `tests/conftest.py`) |
+| Pruebas | `tests/` (dobles en `tests/conftest.py`); pantalla real con Playwright, con autorización: `docs/ai/17-validacion-local-e2e.md` |
 
 ## Documentación
 
