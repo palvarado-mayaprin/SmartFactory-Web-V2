@@ -23,7 +23,7 @@ from realtime.mqtt_websocket_manager import mqtt_ws_manager
 from services.marcajes_estado_service import listar_marcajes_activos_simulados
 from services.mqtt_service import mqtt_monitor
 
-app = FastAPI(title="SmartFactory Web", version="20.29.0")
+app = FastAPI(title="SmartFactory Web", version="20.29.1")
 
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
@@ -71,14 +71,14 @@ async def detener_mqtt_automaticamente():
 @app.get("/", response_class=HTMLResponse)
 def inicio(request: Request):
     return templates.TemplateResponse(
-        request=request,
-        name="index.html"
+        request=request, name="index.html",
+        context={"version": app.version},
     )
 
 
 @app.get("/api/health")
 def health_check():
-    return {"ok": True, "version": "20.29.0", "mensaje": "SmartFactory Web funcionando"}
+    return {"ok": True, "version": app.version, "mensaje": "SmartFactory Web funcionando"}
 
 
 

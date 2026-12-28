@@ -1,4 +1,6 @@
 """Contrato HTTP que consume static/js/app.js (códigos y forma de las respuestas)."""
+import re
+
 import pytest
 
 STAF = r"FROM staf"
@@ -8,6 +10,21 @@ def test_health(cliente):
     r = cliente.get("/api/health")
     assert r.status_code == 200
     assert r.json()["ok"] is True
+    assert r.json()["version"] == cliente.app.version
+
+
+def test_inicio_versiona_css_y_js_locales(cliente):
+    """v20.29.1: todo el CSS y JS local lleva ?v=<app.version> y la cabecera muestra esa versión."""
+    r = cliente.get("/")
+    version = cliente.app.version
+    assert r.status_code == 200
+    assert re.findall(r'(?:src|href)="(/static/[^"]+\.(?:css|js)[^"]*)"', r.text) == [
+        f"/static/css/estilos.css?v={version}",
+        f"/static/js/cierre_validacion.js?v={version}",
+        f"/static/js/resolucion_ot.js?v={version}",
+        f"/static/js/app.js?v={version}",
+    ]
+    assert f"SmartFactory Web · v{version}<" in r.text
 
 
 def test_identificar_valida_el_cuerpo(cliente):

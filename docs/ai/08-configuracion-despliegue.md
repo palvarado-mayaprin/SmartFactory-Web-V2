@@ -51,7 +51,7 @@
 - **[C, declarado por Pablo el 2026-12-18]** En producción, el **backend web corre en un solo servidor**. Las PC de planta abren la web de ese servidor; cada PC con lector ejecuta solo el servicio de huella local.
 - **[?]** Los `.bat` piloto (backend en `--host 127.0.0.1`) y el CORS de la huella (solo `127.0.0.1:8000` y `localhost:8000`) no explican por sí solos ese despliegue: falta saber cómo arranca el backend en el servidor y cómo acepta la huella una página servida desde él.
 - **[?]** Número de PCs, si la app PyQt sigue en uso en paralelo, y cómo se actualiza el servicio de huella en cada PC.
-- **Versión**: la vigente está en `main.py` (`FastAPI(version=…)` y `/api/health`). Cada versión documenta sus cambios en `readme/README_V*.md`.
+- **Versión**: la vigente está en `main.py` (`FastAPI(version=…)`, único sitio donde se escribe). De ahí salen `/api/health`, la cabecera de la pantalla y el `?v=` del CSS y JS locales, que obliga al navegador a descargarlos con cada versión (v20.29.1). Cada versión documenta sus cambios en `readme/README_V*.md`.
 
 ### 5.1 Plantilla de despliegue
 
@@ -63,7 +63,7 @@
 | 2. Migración, si la hay | **Antes** del código. Comprobar el resultado de cada bloque antes de seguir |
 | 3. Código | Actualizar desde GitHub, comprobar el commit y copiar a producción **sin pisar** `.env`, `logs/` ni `venv/`. La copia no debe borrar lo que solo existe en producción |
 | 4. Reinicio | Solo el backend web. **No tocar** el servicio MQTT paralelo (`SmartFactoryMQTT`) |
-| 5. Versión | Ctrl+F5 en el navegador de planta; la cabecera muestra la versión nueva |
+| 5. Versión | Ctrl+F5 en el navegador de planta; la cabecera muestra la versión nueva. En la consola de ese navegador, `typeof <función nueva de la versión>` devuelve `function`; si no, el `app.js` servido es antiguo (el `?v=` no detecta una copia incompleta). El checklist de cada versión nombra la función |
 | 6. Prueba en planta | Los casos que cambia la versión y una consulta de las filas con `idrelacion` mayor que el anotado |
 | 7. `UPDATE` posterior, si lo hay | **Después** del código y de la prueba en planta |
 | 8. Reversa, si algo falla | Volver al código anterior por el mismo camino. Deshacer la migración, solo después y si hace falta |

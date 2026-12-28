@@ -8,7 +8,7 @@ Leyenda de **Efecto**: L = solo lectura · M = escribe en la memoria del proceso
 
 | Método y ruta | Handler → servicio | Efecto | Usado por la UI | Notas |
 |---|---|---|---|---|
-| GET `/` | `main.py::inicio` | L | Sí | Sirve `templates/index.html` |
+| GET `/` | `main.py::inicio` | L | Sí | Sirve `templates/index.html` con `version` = `app.version`: cabecera y `?v=` del CSS y JS locales (v20.29.1) |
 | GET `/api/health` | `main.py::health_check` | L | `revisarBackend` | |
 | POST `/api/usuario/identificar-prueba` | `usuarios_api` → `identificar_usuario_prueba`, `consultar_marcaje_activo` | L | `identificarUsuario` | 404 si el usuario no existe **o si falla Optimus** (R-03) |
 | POST `/api/op/buscar` | `ordenes_api` → `buscar_orden_produccion` | L | `buscarOp`, ARR, retorno | OP numérica, existente y elegible en `job200` (sin rango, P-20). 400 con `detail` texto. Desde v20.25 ya no devuelve `orden.num_ot`. Recursos sin filtrar por OT (R-10) |

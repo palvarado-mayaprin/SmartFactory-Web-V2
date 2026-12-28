@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SmartFactory · Mayaprin</title>
-    <link rel="stylesheet" href="/static/css/estilos.css">
+    <link rel="stylesheet" href="/static/css/estilos.css?v={{ version }}">
 </head>
 <body>
     <main class="app">
@@ -14,7 +14,7 @@
                     <img src="/static/img/logo_mayaprin.png" alt="Mayaprin" class="brand-logo">
                 </div>
                 <div>
-                    <p class="eyebrow">SmartFactory Web · v20.29</p>
+                    <p class="eyebrow">SmartFactory Web · v{{ version }}</p>
                     <h1>Control operacional de planta</h1>
                     <p class="subtitle">Sistema MES en tiempo real para marcajes, producción y trazabilidad.</p>
                 </div>
@@ -203,8 +203,8 @@
     </main>
 
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="/static/js/cierre_validacion.js"></script>
-    <script src="/static/js/resolucion_ot.js"></script>
-    <script src="/static/js/app.js"></script>
+    <script src="/static/js/cierre_validacion.js?v={{ version }}"></script>
+    <script src="/static/js/resolucion_ot.js?v={{ version }}"></script>
+    <script src="/static/js/app.js?v={{ version }}"></script>
 </body>
 </html>
