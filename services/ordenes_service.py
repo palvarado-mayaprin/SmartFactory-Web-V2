@@ -104,14 +104,12 @@ def buscar_orden_produccion(num_op: str, codigo_usuario: str) -> Dict[str, Any]:
 
     recursos = obtener_recursos_de_orden()
 
-    recurso_usuario = ""
+    # El código más largo contenido en el recurso del usuario: "PEG CAJ3" también está
+    # dentro de "PEG CAJ3.2", y con el primero se sugería otra máquina (R-17).
     usuario_resource = usuario.get("resource") or ""
-
-    for recurso in recursos:
-        codigo = recurso["codigo"]
-        if codigo and codigo in usuario_resource:
-            recurso_usuario = codigo
-            break
+    recurso_usuario = max(
+        (r["codigo"] for r in recursos if r["codigo"] in usuario_resource), key=len, default=""
+    )
 
     actividades_sugeridas = []
     if recurso_usuario:

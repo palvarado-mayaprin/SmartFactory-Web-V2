@@ -47,8 +47,8 @@ El marcaje activo se busca **primero en memoria y después en BD** (`usuarios_se
 ### Actual [C]
 
 **UI** (`app.js`):
-1. `buscarOp` (1242-1284).
-2. Selección de recurso (`cargarActividadesPorRecurso` 1316-1334).
+1. `buscarOp` → `consultarOp`. (v20.30.1) **Turno de selección**: `iniciarSeleccionMaquina` y cada cambio de máquina incrementan `turnoSeleccion`; una respuesta con un turno anterior se descarta (R-45). `iniciarSeleccionMaquina` también oculta la tarjeta y retira sus actividades; se llama además en el tiraje tras un arreglo, al iniciar un marcaje, al abrir un cierre y al identificar a otro operario, a quien se le liberan los botones. El botón se desactiva y muestra «Buscando OP...» durante la consulta, y los errores se avisan con SweetAlert (antes, solo en el log de ADMIN).
+2. Selección de recurso (`cargarActividadesPorRecurso`). (v20.30.1) Al cambiar de máquina se retiran las actividades de la anterior hasta que llegan las nuevas. Sin máquina sugerida, el menú empieza en «Seleccione la máquina».
 3. Opcionalmente, `abrirSelectorActividadNoCotizada` (1356-1452). Solo añade la actividad a la lista local.
 4. `seleccionarActividad` (1454-1557): (2026-11-24, iteración 5 de `14-resolucion-ot.md`) `elegirOtParaInicio` consulta `POST /api/op/ots`; si `requiereEleccion`, el operario elige la parte de la orden en un select con **solo la descripción** de cada OT, como el de actividades no cotizadas («Continuar» exige elegir; «Volver» cancela sin efectos). El número de OT solo aparece si no hay título o si el título se repite (v20.25.1). Confirmación Swal (con «Parte: descripción» si hubo elección) → `POST /api/marcajes/iniciar-real-bd` con `num_op, descripcion, cantidad, recurso, actividad, actividad_nombre, codigo_usuario` y `numero_ot` **solo** si hubo elección. Ante 409 `SELECCION_OT_REQUERIDA`/`OT_NO_CANDIDATA`: nueva elección con el aviso «Las partes de la orden cambiaron; vuelva a elegir» y **un** reintento. El diálogo de éxito muestra «Parte» con `AUTOMATICA`/`ELEGIDA`.
 
@@ -58,7 +58,7 @@ El marcaje activo se busca **primero en memoria y después en BD** (`usuarios_se
 - `j_quantity` pasa a ser la cantidad cotizada.
 - Recursos: `obtener_recursos_de_orden` (14-57), **sin filtro por OP ni OT** (R-10, fuera de alcance de v20.25).
 - Actividades (v20.25): vigentes (`act_discont = '0'`) del centro de costo con tarea en **cualquier** OT de la OP (cotizadas) o sin tarea en ninguna (no cotizadas), por `num_op`.
-- Recurso sugerido: el primero cuyo código sea **subcadena** de `staf_resource` (110-114).
+- Recurso sugerido: el código **más largo** contenido en `staf_resource` (v20.30.1; antes, el primero: a un operario de `PEG CAJ3.2` se le sugería `PEG CAJ3`).
 
 **Resolución de OT (2026-11-24, `14-resolucion-ot.md` iteración 4)** [C]: antes de V1, `iniciar_marcaje_real_bd` llama a `resolucion_ot_service::resolver_desde_optimus(num_op, actividad, numero_ot)` (solo lectura en `job200`, `wo` y `wo_task200`).
 - Rechazo (`OP_*`, `SELECCION_OT_REQUERIDA`, `OT_NO_CANDIDATA`, `RESPUESTA_INVALIDA`) → 409 `modo=RESOLUCION_OT` con `codigo`, `mensaje` y, si las hay, `ots_candidatas`. `OPTIMUS_NO_DISPONIBLE` → **503**. Log `APERTURA_BLOQUEADA` con el código. No consulta `macdirectorio` ni `marcajeactivo`, no escribe ni publica.
@@ -105,7 +105,7 @@ El marcaje activo se busca **primero en memoria y después en BD** (`usuarios_se
 - R-04: la publicación devuelve éxito aunque falle.
 - R-10: recursos sin filtrar.
 - R-16: fechas fijas en el payload.
-- R-17: subcadena en el recurso sugerido.
+- R-17: subcadena en el recurso sugerido (mitigado en v20.30.1).
 
 ### Pendiente
 
@@ -121,10 +121,10 @@ El marcaje activo se busca **primero en memoria y después en BD** (`usuarios_se
 
 **Entrada directa**:
 1. El operario elige un motivo en `#ImproductivoSelect` (`templates/index.html:168`). (v20.29, `16` D-7, C-12) El select está vacío en el HTML: `cargarSelectorImproductivo` lo rellena desde `GET /api/catalogo/motivos-improductivos` al cargar la página (`value` = código, texto = descripción, sin `innerHTML`). Hasta v20.28, 4 motivos fijos.
-2. `SeleccionarRecurso` (`app.js:1159-1194`) (v20.29) **recarga los motivos** (conserva el elegido si sigue activo; si ya no lo está, el select queda en el primero **sin aviso** y la confirmación muestra el motivo que se abrirá; si la carga falla o no hay motivos, avisa y no sigue; una descripción vacía se muestra con el código) y carga **todos** los recursos de `macdirectorio`.
+2. `SeleccionarRecurso` → `buscarRecursosImproductivo` (v20.29) **recarga los motivos** (conserva el elegido si sigue activo; si ya no lo está, el select queda en el primero **sin aviso** y la confirmación muestra el motivo que se abrirá; si la carga falla o no hay motivos, avisa y no sigue; una descripción vacía se muestra con el código) y carga **todos** los recursos de `macdirectorio`. (v20.30.1) Mismo turno de selección y botón desactivado que `buscarOp` (§2).
 3. **El `onchange` del select de recursos** lanza `marcajeTiempoImproductivo` (`index.html:175`; `app.js:1222-1309`) → confirmación → `POST /api/marcajes/iniciar-improductivo`, con `num_op="12345"`, `cantidad="12345"`, `descripcion="Tiempo Improductivo"`.
-   - Para elegir el recurso que ya aparece seleccionado al principio, hay que cambiar antes a otro (no hay botón de confirmación).
-   - **Diálogo de éxito con `OP null`** [C por lectura estática; no reproducido en navegador] (E6, Fase 4): el texto es `` `OP ${ordenActual} · …` `` (`app.js:1281`). `ordenActual` solo vale `"12345"` si antes se pulsó *Marcar Tiempo Improductivo* (`SeleccionarRecurso`, `app.js:1186`); tras un éxito se pone a `null` (`app.js:1286`). El contenedor `#selectorRecursoTiempoImproductivo` **nunca se oculta ni se vacía** después del éxito (solo lo toca `prepararRecursosImproductivo`, `app.js:1197-1218`). Si el siguiente operario cambia directamente ese select, la apertura se ejecuta y el diálogo muestra `OP null` (u `OP [object Object]` si había buscado una OP productiva). El backend recibe siempre `num_op="12345"` fijo (y desde v20.29 lo fija él mismo), así que **los datos guardados no se ven afectados**; es un defecto de presentación (R-31).
+   - (v20.30.1) El menú empieza en «Seleccione la máquina» y vuelve ahí tras cancelar o fallar, así que se puede elegir cualquiera, también la primera o la misma otra vez. Antes, la primera aparecía marcada y había que cambiar antes a otra.
+   - (v20.30.1) Tras el éxito, y al identificar a otro operario, el menú de máquinas se oculta: el siguiente ya no lo hereda y el diálogo no muestra `OP null` (R-31, E6).
 
 **Entrada tras pausa** (§5.2).
 

@@ -87,3 +87,19 @@ def test_cierre_tipo_invalido_409_con_detalle_dict(cliente):
                      json={"marcaje": {"numOp": "1"}, "tipo_cierre": "XX", "total_usuario": 0})
     assert r.status_code == 409
     assert "Tipo de cierre inválido" in r.json()["detail"]["mensaje"]
+
+
+@pytest.mark.parametrize("recurso_usuario, sugerido", [
+    ("PEG CAJ3.2", "PEG CAJ3.2"),  # contiene también "PEG CAJ3", que es otra máquina
+    ("PEG CAJ3", "PEG CAJ3"),
+    ("SIN MAQUINA", ""),
+    (None, ""),
+])
+def test_buscar_op_sugiere_la_maquina_del_operario(cliente, bd, recurso_usuario, sugerido):
+    bd.responder(STAF, [("M1", "OPERARIO UNO", recurso_usuario)], origen="optimus1")
+    bd.responder(r"FROM job200", [(51151, "N", "N", "0", "CAJA", 1000)], origen="optimus1")
+    bd.responder(r"SELECT DISTINCT act.act_cc", [("PEG CAJ3", "PEGADORA 3"), ("PEG CAJ3.2", "PEGADORA 3.2")],
+                 origen="optimus1")
+    r = cliente.post("/api/op/buscar", json={"num_op": "51151", "codigo_usuario": "M1"})
+    assert r.status_code == 200
+    assert r.json()["recurso_usuario"] == sugerido

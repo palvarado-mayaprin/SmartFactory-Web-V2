@@ -99,7 +99,7 @@ Columnas de `resumenmarcajes` que la web **no escribe** [C]: `enviado`, `producc
 | `job200` | Existencia, elegibilidad (`j_status`, `j_state`, `j_locked`), descripción y cantidad de la OP (desde 2026-11-24) | `services/resolucion_ot_service.py::leer_op` |
 | `wo`, `wo_task200` | OT de la OP (`wo_job`) y tareas de la actividad para resolver la OT (desde 2026-11-24) | `services/resolucion_ot_service.py::resolver_desde_optimus` |
 | `wo200` | Solo la lista de recursos (sin filtrar por OP, R-10). Ya no se usa para buscar la OP | `services/ordenes_service.py:21-28` |
-| `wo_task200`, `wo`, `act`, `cc` | Recursos y actividades vigentes de cualquier OT de la OP (`act_discont = '0'`) | `services/ordenes_service.py:21-28, 159-220` |
+| `wo_task200`, `wo`, `act`, `cc` | Recursos y actividades vigentes de cualquier OT de la OP (`act_discont = '0'`) | `services/ordenes_service.py:21-28, 157-218` |
 | `wo` | `wo_number`/`tk_id` para el resumen | `services/cierres_service.py:275-307` |
 
 ### ⚠️ `username` no significa lo mismo en todas partes [C] (E4, Fase 4)

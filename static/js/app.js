@@ -237,6 +237,12 @@ async function identificarUsuario() {
             codigo_usuario: codigoUsuario
         });
 
+        // Otro operario no hereda la OP ni la máquina que se estaban eligiendo.
+        if (usuarioActual?.code !== datos.usuario.code) {
+            iniciarSeleccionMaquina();
+            liberarBotonesBusqueda();
+        }
+
         usuarioActual = datos.usuario;
         const nombreUsuario = usuarioActual.username || usuarioActual.code || "usuario";
 
@@ -259,7 +265,7 @@ async function identificarUsuario() {
 
             mostrarPanelCierreMarcajeUsuario(marcajeActivoUsuario);
             document.getElementById("cardOp").classList.add("hidden");
-            document.getElementById("cardActividad").classList.add("hidden");
+            iniciarSeleccionMaquina();
             document.getElementById("cardSimulacion")?.classList.add("hidden");
             activarPaso(1);
             log("Usuario identificado correctamente. Tiene marcaje activo; se bloquea ingreso de nueva OP.", true);
@@ -408,6 +414,8 @@ async function prepararTirajeMismaOrdenDespuesArreglo(contexto) {
         return;
     }
 
+    const turno = iniciarSeleccionMaquina();
+
     try {
         // Se heredan únicamente usuario, OP y recurso. La OP y sus actividades
         // se reconstruyen nuevamente usando los endpoints normales del flujo.
@@ -420,9 +428,10 @@ async function prepararTirajeMismaOrdenDespuesArreglo(contexto) {
         `;
 
         const datos = await postJson("/api/op/buscar", {
-            num_op: contexto.numOp,
+            num_op: String(contexto.numOp), // leído de la BD llega como número y la API exige texto
             codigo_usuario: usuarioActual.code
         });
+        if (turno !== turnoSeleccion) return;
 
         ordenActual = datos.orden;
 
@@ -471,11 +480,13 @@ async function prepararTirajeMismaOrdenDespuesArreglo(contexto) {
             num_op: ordenActual.num_op,
             recurso: contexto.recurso
         });
+        if (turno !== turnoSeleccion) return;
 
         renderActividades(datosActividades.actividades);
         log(`Tiraje preparado para OP ${contexto.numOp} en recurso ${contexto.recurso}. Seleccione la actividad a realizar.`);
     } catch (error) {
         log(`No se pudo preparar el tiraje de la misma orden: ${error.message}`, true);
+        if (turno !== turnoSeleccion) return; // el operario ya sigue con otra máquina
 
         // El cierre FINAL ya terminó correctamente. Ante cualquier error en este
         // flujo posterior no se crea un nuevo marcaje ni se altera el cierre.
@@ -1164,11 +1175,83 @@ function cambiarUsuarioDesdeMarcajeActivo() {
 }
 
 
-async function SeleccionarRecurso() {
+// v20.30.1: cada búsqueda o cambio de máquina toma un turno. Una respuesta que llega con un turno
+// anterior se descarta: si no, una consulta lenta cambiaría la máquina que el operario ya eligió.
+let turnoSeleccion = 0;
+
+function iniciarSeleccionMaquina() {
+    // La selección anterior se oculta: pertenece a otra OP, a otro operario o a otro tipo de marcaje.
+    document.getElementById("cardActividad")?.classList.add("hidden");
+    document.getElementById("selectorRecursoTiempoImproductivo")?.classList.add("hidden");
+    // Sus actividades también se retiran: el tiraje tras un arreglo muestra la tarjeta antes de recibir las nuevas.
+    mostrarCargandoActividades();
+    return ++turnoSeleccion;
+}
+
+function mostrarCargandoActividades() {
+    actividadesActuales = [];
+    document.getElementById("actividades").innerHTML = `<div class="info-box">Cargando actividades...</div>`;
+}
+
+const BOTONES_BUSQUEDA = { btnBuscarOp: "Buscar OP", btnTiempoImproductivo: "Marcar Tiempo Improductivo" };
+
+// La consulta de un operario, aunque siga pendiente, no debe bloquear al siguiente.
+function liberarBotonesBusqueda() {
+    for (const [idBoton, texto] of Object.entries(BOTONES_BUSQUEDA)) {
+        const boton = document.getElementById(idBoton);
+        boton.disabled = false;
+        boton.textContent = texto;
+    }
+}
+
+// Desactiva el botón mientras se consulta: sin aviso de espera, el operario volvía a pulsarlo.
+async function conBotonOcupado(idBoton, texto, accion) {
+    const boton = document.getElementById(idBoton);
+    if (boton.disabled) return;
+    const operario = usuarioActual?.code;
+    boton.disabled = true;
+    boton.textContent = texto;
+    try {
+        await accion();
+    } finally {
+        // Si ya hay otro operario, el botón es suyo: puede tener su propia consulta en curso.
+        if (!usuarioActual || usuarioActual.code === operario) {
+            boton.disabled = false;
+            boton.textContent = BOTONES_BUSQUEDA[idBoton];
+        }
+    }
+}
+
+function opcionElegirMaquina() {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "Seleccione la máquina";
+    option.disabled = true;
+    option.selected = true;
+    return option;
+}
+
+async function avisarErrorSeleccion(titulo, error) {
+    log(error.message, true);
+    await Swal.fire({
+        icon: "error",
+        title: titulo,
+        text: error.message,
+        confirmButtonText: "Entendido"
+    });
+}
+
+function SeleccionarRecurso() {
+    return conBotonOcupado("btnTiempoImproductivo", "Buscando máquinas...", buscarRecursosImproductivo);
+}
+
+async function buscarRecursosImproductivo() {
     if (!usuarioActual) {
         log("Primero debe identificar un usuario.", true);
         return;
     }
+
+    const turno = iniciarSeleccionMaquina();
 
     // C-12: se recargan los motivos al pulsar «Marcar Tiempo Improductivo»; si fallan, no se sigue.
     if (!(await cargarSelectorImproductivo())) {
@@ -1190,6 +1273,7 @@ async function SeleccionarRecurso() {
         const datos = await postJson("/api/op/buscarRecursosExistentes", {
             codigo_usuario: usuarioActual.code
         });
+        if (turno !== turnoSeleccion) return;
 
         ordenActual = "12345";
 
@@ -1197,7 +1281,8 @@ async function SeleccionarRecurso() {
 
         log("recursos encontrados correctamente.");
     } catch (error) {
-        log(error.message, true);
+        if (turno !== turnoSeleccion) return;
+        await avisarErrorSeleccion("No se pudieron cargar las máquinas", error);
     }
 }
 
@@ -1211,6 +1296,9 @@ function prepararRecursosImproductivo(recursos) {
         contenedor.classList.add("hidden");
         return;
     }
+
+    // Sin esta opción, la primera máquina aparecía ya marcada y no se podía elegir.
+    select.appendChild(opcionElegirMaquina());
 
     recursos.forEach(recurso => {
         const codigo = typeof recurso === "string" ? recurso : recurso.codigo;
@@ -1242,6 +1330,9 @@ async function marcajeTiempoImproductivo() {
     const selectRecurso = document.getElementById("recursoSelectImproductivo");
     const recurso = selectRecurso.value;
     const recursoTextoCompleto = selectRecurso.options[selectRecurso.selectedIndex].text;
+
+    // La máquina ya está leída. Si se cancela o falla, podrá elegirse la misma otra vez.
+    selectRecurso.value = "";
 
     const confirmacionInicio = await Swal.fire({
         icon: "question",
@@ -1297,7 +1388,7 @@ async function marcajeTiempoImproductivo() {
         marcajeActivoUsuario = null;
 
         document.getElementById("cardOp")?.classList.add("hidden");
-        document.getElementById("cardActividad")?.classList.add("hidden");
+        iniciarSeleccionMaquina();
         document.getElementById("cardCerrarMarcajeUsuario")?.classList.add("hidden");
         document.getElementById("numOp").value = "";
         document.getElementById("codigoUsuario").value = "";
@@ -1319,7 +1410,11 @@ async function marcajeTiempoImproductivo() {
 
 
 
-async function buscarOp() {
+function buscarOp() {
+    return conBotonOcupado("btnBuscarOp", "Buscando OP...", consultarOp);
+}
+
+async function consultarOp() {
     if (!usuarioActual) {
         log("Primero debe identificar un usuario.", true);
         return;
@@ -1332,6 +1427,8 @@ async function buscarOp() {
         return;
     }
 
+    const turno = iniciarSeleccionMaquina();
+
     try {
         log(`Buscando OP ${numOp}...`);
 
@@ -1339,6 +1436,7 @@ async function buscarOp() {
             num_op: numOp,
             codigo_usuario: usuarioActual.code
         });
+        if (turno !== turnoSeleccion) return;
 
         ordenActual = datos.orden;
 
@@ -1359,7 +1457,8 @@ async function buscarOp() {
 
         log("OP encontrada correctamente.");
     } catch (error) {
-        log(error.message, true);
+        if (turno !== turnoSeleccion) return;
+        await avisarErrorSeleccion("No se pudo buscar la OP", error);
     }
 }
 
@@ -1373,6 +1472,9 @@ function prepararRecursos(recursos, recursoUsuario) {
         contenedor.classList.add("hidden");
         return;
     }
+
+    // Queda marcada solo si no hay máquina sugerida: no se muestra una que nadie eligió.
+    select.appendChild(opcionElegirMaquina());
 
     recursos.forEach(recurso => {
         const codigo = typeof recurso === "string" ? recurso : recurso.codigo;
@@ -1399,6 +1501,10 @@ async function cargarActividadesPorRecurso() {
     const recurso = document.getElementById("recursoSelect").value;
     recursoActual = recurso;
 
+    // Las actividades de la máquina anterior se retiran ya, para que no se elijan con la nueva.
+    const turno = ++turnoSeleccion;
+    mostrarCargandoActividades();
+
     try {
         log(`Cargando actividades para ${recurso}...`);
 
@@ -1406,10 +1512,13 @@ async function cargarActividadesPorRecurso() {
             num_op: ordenActual.num_op,
             recurso: recurso
         });
+        if (turno !== turnoSeleccion) return;
 
         renderActividades(datos.actividades);
     } catch (error) {
-        log(error.message, true);
+        if (turno !== turnoSeleccion) return;
+        document.getElementById("actividades").innerHTML = `<div class="info-box">No se pudieron cargar las actividades de esta máquina.</div>`;
+        await avisarErrorSeleccion("No se pudieron cargar las actividades", error);
     }
 }
 
@@ -1418,6 +1527,11 @@ function renderActividades(actividades) {
     contenedor.innerHTML = "";
 
     actividadesActuales = Array.isArray(actividades) ? actividades : [];
+
+    if (!recursoActual) {
+        contenedor.innerHTML = `<div class="info-box">Seleccione la máquina para ver sus actividades.</div>`;
+        return;
+    }
 
     if (!actividadesActuales || actividadesActuales.length === 0) {
         contenedor.innerHTML = `<div class="info-box">No se encontraron actividades cotizadas para este recurso. Puede agregar una actividad no cotizada con el botón superior.</div>`;
@@ -1446,6 +1560,8 @@ async function abrirSelectorActividadNoCotizada() {
         return;
     }
 
+    const turno = turnoSeleccion;
+
     try {
         log(`Consultando actividades no cotizadas para ${recursoSeleccionado}...`);
 
@@ -1453,6 +1569,8 @@ async function abrirSelectorActividadNoCotizada() {
             num_op: ordenActual.num_op,
             recurso: recursoSeleccionado
         });
+
+        if (turno !== turnoSeleccion) return; // se cambió de máquina durante la consulta
 
         const actividadesNoCotizadas = datos.actividades || [];
 
@@ -1547,7 +1665,12 @@ async function seleccionarActividad(actividad) {
 
     try {
         // Iteración 5 (14-resolucion-ot.md): si la actividad está en 2 o más OT, el operario elige.
+        const turno = turnoSeleccion;
         const eleccionOt = await elegirOtParaInicio(ordenActual.num_op, actividad.codigo);
+        if (turno !== turnoSeleccion) {
+            log("Inicio cancelado: se cambió de máquina durante la consulta.", true);
+            return;
+        }
         if (!eleccionOt) {
             log("Inicio cancelado: no se eligió la parte de la orden.", true);
             return;
@@ -1618,7 +1741,7 @@ async function seleccionarActividad(actividad) {
         marcajeActivoUsuario = null;
 
         document.getElementById("cardOp")?.classList.add("hidden");
-        document.getElementById("cardActividad")?.classList.add("hidden");
+        iniciarSeleccionMaquina();
         document.getElementById("cardCerrarMarcajeUsuario")?.classList.add("hidden");
         document.getElementById("numOp").value = "";
         document.getElementById("codigoUsuario").value = "";
@@ -1876,12 +1999,11 @@ function prepararCierreDesdeMarcaje(marcaje) {
     mostrarPanelCierreMarcajeUsuario(marcajeActivoUsuario);
 
     const cardOp = document.getElementById("cardOp");
-    const cardActividad = document.getElementById("cardActividad");
     const cardSimulacion = document.getElementById("cardSimulacion");
     const cardSimulacionCierre = document.getElementById("cardSimulacionCierre");
 
     if (cardOp) cardOp.classList.add("hidden");
-    if (cardActividad) cardActividad.classList.add("hidden");
+    iniciarSeleccionMaquina(); // descarta también una búsqueda pendiente
     if (cardSimulacion) cardSimulacion.classList.add("hidden");
     if (cardSimulacionCierre) cardSimulacionCierre.classList.add("hidden");
 
