@@ -37,6 +37,7 @@ function pantalla() {
     const contexto = vm.createContext({
         document, log() {}, activarPaso() {}, Swal: { fire: async () => ({ isConfirmed: true }) },
         console: { error() {} }, escaparHtml: String, renderMarcajesActivos() {}, mostrarPanelCierreMarcajeUsuario() {},
+        pintarSelectorMaquina() {}, etiquetaMaquinaHtml: (_select, codigo) => codigo, // su dibujo se prueba en el navegador
         elegirOtParaInicio: async () => ({ numeroOt: null }),
         iniciarMarcajeRealConOt: (cuerpo) => new Promise((responder) => peticiones.push({ url: "iniciar", cuerpo, responder })),
         postJson: (url, cuerpo) => new Promise((responder, fallar) => peticiones.push({ url, cuerpo, responder, fallar })),

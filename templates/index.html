@@ -171,9 +171,10 @@
                     <button id="btnTiempoImproductivo" onclick="SeleccionarRecurso()">Marcar Tiempo Improductivo</button>
 
                     <div id="selectorRecursoTiempoImproductivo" class="hidden">
-                        <label for="recursoSelectImproductivo">Recurso / centro de costo</label>
-                        <select id="recursoSelectImproductivo" onchange="marcajeTiempoImproductivo()"></select
-                        ></div>
+                        <label>Recurso / centro de costo</label>
+                        <select id="recursoSelectImproductivo" class="hidden" onchange="marcajeTiempoImproductivo()"></select>
+                        <div id="recursoSelectImproductivoVisual"></div>
+                    </div>
                 </div>
 
                 <div class="card hidden" id="cardActividad">
@@ -181,8 +182,9 @@
                     <div class="info-box" id="infoOrden"></div>
 
                     <div id="selectorRecurso" class="hidden">
-                        <label for="recursoSelect">Recurso / centro de costo</label>
-                        <select id="recursoSelect" onchange="cargarActividadesPorRecurso()"></select>
+                        <label>Recurso / centro de costo</label>
+                        <select id="recursoSelect" class="hidden" onchange="cargarActividadesPorRecurso()"></select>
+                        <div id="recursoSelectVisual"></div>
                     </div>
 
                     <div class="activity-extra-toolbar">
@@ -206,6 +208,7 @@
     <script src="/static/js/cierre_validacion.js?v={{ version }}"></script>
     <script src="/static/js/resolucion_ot.js?v={{ version }}"></script>
     <script src="/static/js/tiempo_marcaje.js?v={{ version }}"></script>
+    <script src="/static/js/selector_maquina.js?v={{ version }}"></script>
     <script src="/static/js/app.js?v={{ version }}"></script>
 </body>
 </html>

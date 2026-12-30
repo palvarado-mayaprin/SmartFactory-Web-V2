@@ -94,7 +94,7 @@ SELECT * FROM smartfactory.resumenmarcajes WHERE idrelacion > <máximo inicial>;
 - **No**: arrancar el backend (P-41), la huella, el conteo de pliegos reales y el comportamiento físico de la máquina.
 - **Sin script en el repo**: Playwright no está en `requirements-dev.txt`, y probar un script exigiría otra ronda de escrituras en producción. Si se crea, irá en `tests/e2e/`, fuera de la recogida de pytest y con las credenciales en variables de entorno.
 
-**Selectores estables** (para el agente o un script): `#btnOpcionesAvanzadas`, `#swalUsuarioElevado`, `#swalPasswordElevado`, `#codigoUsuario`, `#ImproductivoSelect`, `#recursoSelectImproductivo` (su `onchange` abre la confirmación; la primera opción no se puede elegir, R-19), `#numOp`, `#recursoSelect`, `#btnAgregarActividadNoCotizada`, `#actividades button`, `#tipoCierreMarcaje`, `#totalUsuarioCierre`, `#botonPausaImproductiva`, `.improductive-pause-choice[data-actividad]` y `.swal2-confirm`.
+**Selectores estables** (para el agente o un script): `#btnOpcionesAvanzadas`, `#swalUsuarioElevado`, `#swalPasswordElevado`, `#codigoUsuario`, `#ImproductivoSelect`, `#numOp`, `#recursoSelectVisual` y `#recursoSelectImproductivoVisual` (v20.31: pulsar `.maquina-actual` y después una `.maquina-opcion`; los `select` están ocultos; en el improductivo, elegir abre la confirmación, R-19), `#btnAgregarActividadNoCotizada`, `#actividades button`, `#tipoCierreMarcaje`, `#totalUsuarioCierre`, `#botonPausaImproductiva`, `.improductive-pause-choice[data-actividad]` y `.swal2-confirm`.
 
 ## 8. Después
 

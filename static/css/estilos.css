@@ -796,3 +796,126 @@ body[data-role="SU"] .su-admin-only.live-card {
 .active-mark .close-mark-btn {
     font-size: 15px;
 }
+
+/* =============================
+   Selector de máquina v20.31: manda el nombre; el código, en segundo plano
+   ============================= */
+.maquina-actual,
+.maquina-opcion {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 3px;
+    width: 100%;
+    margin-top: 0;
+    padding: 10px 14px;
+    background: #ffffff;
+    color: var(--text);
+    border: 1px solid var(--border);
+    text-align: left;
+}
+
+.maquina-actual {
+    position: relative;
+    min-height: 68px;
+    padding-right: 48px;
+}
+
+.maquina-actual::after {
+    content: "";
+    position: absolute;
+    right: 20px;
+    top: 50%;
+    width: 9px;
+    height: 9px;
+    border: solid var(--primary);
+    border-width: 0 3px 3px 0;
+    transform: translateY(-70%) rotate(45deg);
+}
+
+.maquina-actual[aria-expanded="true"]::after {
+    transform: translateY(-20%) rotate(225deg);
+}
+
+.maquina-actual:hover,
+.maquina-opcion:hover {
+    background: #eef6f5;
+    border-color: var(--accent);
+}
+
+.maquina-actual:focus-visible,
+.maquina-opcion:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 1px;
+}
+
+.maquina-nombre {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.maquina-actual .maquina-nombre {
+    font-size: 22px;
+}
+
+.maquina-sin-elegir .maquina-nombre {
+    color: var(--muted);
+    font-weight: 400;
+}
+
+.maquina-codigo {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--muted);
+}
+
+/* Dos máquinas con el mismo nombre: aquí el código sí hace falta para distinguirlas. */
+.maquina-codigo-necesario {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+}
+
+.maquina-panel {
+    margin-top: 8px;
+    padding: 12px;
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    scroll-margin: 16px 0 100px;
+}
+
+.maquina-lista {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 8px;
+    max-height: min(460px, 55vh);
+    margin-top: 10px;
+    padding: 4px;
+    overflow-y: auto;
+}
+
+.maquina-opcion {
+    min-height: 64px;
+}
+
+.maquina-opcion[aria-pressed="true"] {
+    background: #dff3ef;
+    border: 2px solid var(--accent);
+}
+
+.maquina-sugerida {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #ffffff;
+    font-size: 12px;
+}
+
+.maquina-sin-resultados {
+    grid-column: 1 / -1;
+    margin: 12px 4px;
+}

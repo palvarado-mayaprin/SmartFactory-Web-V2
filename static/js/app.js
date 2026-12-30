@@ -467,7 +467,7 @@ async function prepararTirajeMismaOrdenDespuesArreglo(contexto) {
             <strong>OP:</strong> ${ordenActual.num_op}<br>
             <strong>Descripción:</strong> ${ordenActual.descripcion}<br>
             <strong>Cantidad:</strong> ${ordenActual.cantidad}<br>
-            <strong>Recurso sugerido:</strong> ${contexto.recurso}
+            <strong>Recurso sugerido:</strong> ${escaparHtml(nombreMaquina(recursosDisponibles, contexto.recurso))}
         `;
 
         document.getElementById("cardOp")?.classList.remove("hidden");
@@ -1231,6 +1231,10 @@ function opcionElegirMaquina() {
     return option;
 }
 
+function nombreMaquina(recursos, codigo) {
+    return (recursos || []).find((recurso) => recurso.codigo === codigo)?.nombre || codigo;
+}
+
 async function avisarErrorSeleccion(titulo, error) {
     log(error.message, true);
     await Swal.fire({
@@ -1306,11 +1310,13 @@ function prepararRecursosImproductivo(recursos) {
 
         const option = document.createElement("option");
         option.value = codigo;
-        option.textContent = `${codigo} - ${nombre}`;
+        option.textContent = nombre || codigo;
 
         select.appendChild(option);
     });
 
+    const codigos = Array.from(select.options, (opcion) => opcion.value);
+    pintarSelectorMaquina(select, maquinaDelOperario(codigos, usuarioActual?.resource));
     contenedor.classList.remove("hidden");
 }
 
@@ -1329,7 +1335,7 @@ async function marcajeTiempoImproductivo() {
 
     const selectRecurso = document.getElementById("recursoSelectImproductivo");
     const recurso = selectRecurso.value;
-    const recursoTextoCompleto = selectRecurso.options[selectRecurso.selectedIndex].text;
+    const recursoTextoCompleto = etiquetaMaquinaHtml(selectRecurso, recurso);
 
     // La máquina ya está leída. Si se cancela o falla, podrá elegirse la misma otra vez.
     selectRecurso.value = "";
@@ -1440,13 +1446,13 @@ async function consultarOp() {
 
         ordenActual = datos.orden;
 
-        const recursoSugerido = datos.recurso_usuario || "No detectado";
+        const recursoSugerido = nombreMaquina(datos.recursos, datos.recurso_usuario) || "No detectado";
 
         document.getElementById("infoOrden").innerHTML = `
             <strong>OP:</strong> ${ordenActual.num_op}<br>
             <strong>Descripción:</strong> ${ordenActual.descripcion}<br>
             <strong>Cantidad:</strong> ${ordenActual.cantidad}<br>
-            <strong>Recurso sugerido:</strong> ${recursoSugerido}
+            <strong>Recurso sugerido:</strong> ${escaparHtml(recursoSugerido)}
         `;
 
         document.getElementById("cardActividad").classList.remove("hidden");
@@ -1482,7 +1488,7 @@ function prepararRecursos(recursos, recursoUsuario) {
 
         const option = document.createElement("option");
         option.value = codigo;
-        option.textContent = `${codigo} - ${nombre}`;
+        option.textContent = nombre || codigo;
 
         if (codigo === recursoUsuario) {
             option.selected = true;
@@ -1492,6 +1498,7 @@ function prepararRecursos(recursos, recursoUsuario) {
         select.appendChild(option);
     });
 
+    pintarSelectorMaquina(select, recursoUsuario);
     contenedor.classList.remove("hidden");
 }
 
@@ -1659,9 +1666,9 @@ async function seleccionarActividad(actividad) {
 
     // Texto visible del recurso para confirmación operacional.
     // Se mantiene recursoSeleccionado como código interno para backend/BD/MQTT,
-    // pero el Swal muestra el nombre completo que ve el operario en pantalla.
+    // pero el Swal muestra el nombre que ve el operario en pantalla, con el código en pequeño.
     const recursoSelect = document.getElementById("recursoSelect");
-    const recursoTextoCompleto = recursoSelect?.selectedOptions?.[0]?.textContent || recursoSeleccionado || "Sin recurso";
+    const recursoTextoCompleto = etiquetaMaquinaHtml(recursoSelect, recursoSeleccionado);
 
     try {
         // Iteración 5 (14-resolucion-ot.md): si la actividad está en 2 o más OT, el operario elige.
