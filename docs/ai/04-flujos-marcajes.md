@@ -125,7 +125,7 @@ El marcaje activo se busca **primero en memoria y después en BD** (`usuarios_se
 2. `SeleccionarRecurso` → `buscarRecursosImproductivo` (v20.29) **recarga los motivos** (conserva el elegido si sigue activo; si ya no lo está, el select queda en el primero **sin aviso** y la confirmación muestra el motivo que se abrirá; si la carga falla o no hay motivos, avisa y no sigue; una descripción vacía se muestra con el código) y carga **todos** los recursos de `macdirectorio`. (v20.30.1) Mismo turno de selección y botón desactivado que `buscarOp` (§2).
 3. **El `onchange` del select de recursos** lanza `marcajeTiempoImproductivo` (`index.html:175`; `app.js:1222-1309`) → confirmación → `POST /api/marcajes/iniciar-improductivo`, con `num_op="12345"`, `cantidad="12345"`, `descripcion="Tiempo Improductivo"`.
    - (v20.30.1) El menú empieza en «Seleccione la máquina» y vuelve ahí tras cancelar o fallar, así que se puede elegir cualquiera, también la primera o la misma otra vez. Antes, la primera aparecía marcada y había que cambiar antes a otra.
-   - (v20.31) Mismo selector visual que §2. La máquina del operario aparece primero como «Sugerida» (`maquinaDelOperario`, misma regla que el servidor), sin quedar elegida.
+   - (v20.31) Mismo selector visual que §2. La máquina del operario aparece primero como «Sugerida» (`maquinaDelOperario`, misma regla que el servidor), sin quedar elegida. (v20.31.1) Con el teclado se elige al soltar Enter, para que la tecla mantenida no acepte la confirmación (R-19).
    - (v20.30.1) Tras el éxito, y al identificar a otro operario, el menú de máquinas se oculta: el siguiente ya no lo hereda y el diálogo no muestra `OP null` (R-31, E6).
 
 **Entrada tras pausa** (§5.2).

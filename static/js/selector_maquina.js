@@ -88,6 +88,8 @@ function pintarSelectorMaquina(select, sugerida) {
     panel.append(buscador, lista);
     raiz.replaceChildren(actual, panel);
 
+    let enterEn = null; // dónde se pulsó Enter
+
     function mostrarActual() {
         const elegida = maquinas.find((maquina) => maquina.codigo === select.value);
         actual.replaceChildren();
@@ -142,9 +144,10 @@ function pintarSelectorMaquina(select, sugerida) {
         if (evento.key === "Escape") {
             abrir(false);
             actual.focus();
-        } else if (evento.key === "Enter" && evento.target === buscador) {
+        } else if (evento.key === "Enter") {
+            // Se elige al soltar: con la tecla mantenida, su repetición aceptaría también la confirmación.
             evento.preventDefault();
-            if (botones.length === 1) botones[0].click(); // con varias, Enter no elige por el operario
+            if (!evento.repeat) enterEn = evento.target;
         } else if (evento.key === "ArrowDown" || evento.key === "ArrowUp") {
             evento.preventDefault();
             // Misma columna: la lista puede tener varias.
@@ -155,10 +158,18 @@ function pintarSelectorMaquina(select, sugerida) {
         }
     });
 
+    panel.addEventListener("keyup", (evento) => {
+        if (evento.key !== "Enter" || evento.target !== enterEn) return;
+        enterEn = null;
+        const botones = lista.querySelectorAll("button");
+        if (evento.target !== buscador) evento.target.click();
+        else if (botones.length === 1) botones[0].click(); // con varias, Enter no elige por el operario
+    });
+
     abrir(false);
     mostrarActual();
 }
 
 if (typeof module !== "undefined" && module.exports) {
-    module.exports = { etiquetaMaquinaHtml, maquinaDelOperario, ordenarMaquinas, filtrarMaquinas };
+    module.exports = { pintarSelectorMaquina, etiquetaMaquinaHtml, maquinaDelOperario, ordenarMaquinas, filtrarMaquinas };
 }

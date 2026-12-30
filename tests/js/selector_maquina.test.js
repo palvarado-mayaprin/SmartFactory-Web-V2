@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 globalThis.escaparHtml = require("../../static/js/cierre_validacion.js").escaparHtml; // en la página es global
-const { etiquetaMaquinaHtml, maquinaDelOperario, ordenarMaquinas, filtrarMaquinas } = require("../../static/js/selector_maquina.js");
+const { pintarSelectorMaquina, etiquetaMaquinaHtml, maquinaDelOperario, ordenarMaquinas, filtrarMaquinas } = require("../../static/js/selector_maquina.js");
 
 const MAQUINAS = [
     { codigo: "CAL LASER", nombre: "Caladora Láser Taller TRQ" },
@@ -46,4 +46,58 @@ test("el diálogo muestra el nombre de la máquina cuyo código se envía, escap
     assert.equal(etiquetaMaquinaHtml(select, "B"), '&lt;b&gt;Dos&lt;/b&gt; <small class="maquina-codigo">B</small>');
     assert.equal(etiquetaMaquinaHtml(select, "Z"), "Z");
     assert.equal(etiquetaMaquinaHtml(null, ""), "Sin recurso");
+});
+
+/** Lo mínimo del DOM que usa pintarSelectorMaquina. */
+function crearElemento() {
+    const oyentes = {};
+    const clases = new Set();
+    return {
+        hijos: [], value: "", offsetLeft: 0,
+        classList: {
+            contains: (clase) => clases.has(clase),
+            toggle: (clase, poner) => (poner ? clases.add(clase) : clases.delete(clase)),
+        },
+        setAttribute() {}, scrollIntoView() {}, focus() {},
+        appendChild(hijo) { this.hijos.push(hijo); },
+        append(...hijos) { this.hijos.push(...hijos); },
+        replaceChildren(...hijos) { this.hijos = hijos; },
+        querySelectorAll() { return this.hijos; },
+        addEventListener: (tipo, accion) => { oyentes[tipo] = accion; },
+        emitir: (tipo, datos) => oyentes[tipo]({ preventDefault() {}, ...datos }),
+        click() { oyentes.click(); },
+    };
+}
+
+test("con Enter se elige al soltar la tecla, una sola vez aunque se mantenga pulsada", () => {
+    const raiz = crearElemento();
+    globalThis.document = { getElementById: () => raiz, createElement: crearElemento };
+    globalThis.window = { matchMedia: () => ({ matches: false }) };
+    const elegidas = [];
+    const select = {
+        id: "s", value: "", options: MAQUINAS.map(({ codigo, nombre }) => ({ value: codigo, textContent: nombre })),
+        dispatchEvent() { elegidas.push(this.value); this.value = ""; }, // como el tiempo improductivo
+    };
+    pintarSelectorMaquina(select, "");
+    const [actual, panel] = raiz.hijos;
+    const [buscador, lista] = panel.hijos;
+    const enter = (target) => {
+        panel.emitir("keydown", { key: "Enter", target, repeat: false });
+        panel.emitir("keydown", { key: "Enter", target, repeat: true });
+        const antes = elegidas.length;
+        panel.emitir("keyup", { key: "Enter", target });
+        return antes;
+    };
+
+    actual.click();
+    enter(buscador);
+    assert.deepEqual(elegidas, []); // con varias máquinas a la vista, no elige
+    buscador.value = "laser";
+    buscador.emitir("input");
+    assert.equal(enter(buscador), 0);
+    assert.deepEqual(elegidas, ["CAL LASER"]);
+
+    actual.click();
+    assert.equal(enter(lista.hijos[0]), 1);
+    assert.deepEqual(elegidas, ["CAL LASER", "ACM"]);
 });
