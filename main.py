@@ -22,8 +22,9 @@ from realtime.websocket_manager import manager
 from realtime.mqtt_websocket_manager import mqtt_ws_manager
 from services.marcajes_estado_service import listar_marcajes_activos_simulados
 from services.mqtt_service import mqtt_monitor
+from services.ordenes_service import lista_recursos
 
-app = FastAPI(title="SmartFactory Web", version="20.31.1")
+app = FastAPI(title="SmartFactory Web", version="20.32.0")
 
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
@@ -54,6 +55,12 @@ async def iniciar_mqtt_automaticamente():
         print(resultado.get("mensaje", "MQTT iniciado automáticamente."))
     except Exception as error:
         print(f"No se pudo iniciar MQTT automáticamente: {error}")
+
+
+@app.on_event("startup")
+def precargar_lista_de_maquinas():
+    """Pide la lista de máquinas a Optimus en segundo plano, para que no la espere la primera OP."""
+    lista_recursos.precargar()
 
 
 @app.on_event("shutdown")

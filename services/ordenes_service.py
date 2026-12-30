@@ -1,4 +1,7 @@
-from typing import Dict, Any, List, Tuple
+from concurrent.futures import Future, TimeoutError as EsperaAgotada
+from threading import Lock, Thread
+from time import monotonic
+from typing import Dict, Any, List, Optional, Tuple
 
 from db.conexion import dtbOptimus1, dtbEntregasDiarias, dtbSmartFactory
 from services.resolucion_ot_service import es_numero_op, leer_op
@@ -27,8 +30,6 @@ def obtener_recursos_de_orden() -> List[Dict[str, str]]:
         ORDER BY 1
     """
     recursos_optimus_raw = dtbOptimus1(query_optimus).consultaOptimus() or []
-    
-    print(recursos_optimus_raw)
 
     #orden_trabajo = str(num_op)
     #query_prodigos = f"""
@@ -55,8 +56,80 @@ def obtener_recursos_de_orden() -> List[Dict[str, str]]:
         {"codigo": codigo, "nombre": nombre}
         for codigo, nombre in sorted(recursos.items(), key=lambda item: item[0].lower())
     ]
-    
-    
+
+
+class ListaRecursos:
+    """
+    Lista de máquinas en memoria (v20.32): es la misma para todas las OP y obtenerla recorre
+    todas las tareas de Optimus. Al caducar se sigue sirviendo mientras se renueva en segundo
+    plano, con una sola consulta a la vez. Los errores y las listas vacías no se guardan.
+    Una carga que pasa de LIMITE_CARGA_S se da por perdida (la conexión a Optimus no tiene
+    límite de lectura) y la siguiente búsqueda lanza otra.
+    """
+
+    VIGENCIA_S = 600
+    LIMITE_CARGA_S = 60
+
+    def __init__(self) -> None:
+        self._candado = Lock()
+        self._lista: List[Dict[str, str]] = []
+        self._vence = 0.0
+        self._carga: Optional[Future] = None
+        self._limite_carga = 0.0
+
+    def obtener(self) -> List[Dict[str, str]]:
+        with self._candado:
+            if self._lista and monotonic() < self._vence:
+                return self._lista
+            carga = self._iniciar_carga()
+            if self._lista:
+                return self._lista
+            espera = max(0.0, self._limite_carga - monotonic())
+        return carga.result(timeout=espera)  # sin lista previa hay que esperar a Optimus
+
+    def precargar(self) -> None:
+        with self._candado:
+            self._iniciar_carga()
+
+    def _iniciar_carga(self) -> Future:
+        """Con el candado tomado. Devuelve la carga en curso o lanza una nueva."""
+        if self._carga is not None and monotonic() < self._limite_carga:
+            return self._carga
+
+        carga: Future = Future()
+        try:
+            Thread(target=self._cargar, args=(carga,), daemon=True).start()
+        except RuntimeError as error:  # sin hilos disponibles: se reintenta en la siguiente búsqueda
+            carga.set_exception(error)
+            return carga
+        self._carga = carga
+        self._limite_carga = monotonic() + self.LIMITE_CARGA_S
+        return carga
+
+    def _cargar(self, carga: Future) -> None:
+        lista, error = [], None
+        try:
+            lista = obtener_recursos_de_orden()
+        except Exception as e:
+            error = e
+
+        with self._candado:
+            if lista:
+                self._lista = lista
+                self._vence = monotonic() + self.VIGENCIA_S
+            if self._carga is carga:  # si se dio por perdida, ya puede haber otra en curso
+                self._carga = None
+
+        if error:
+            carga.set_exception(error)
+            print(f"No se pudo cargar la lista de máquinas: {error}")
+        else:
+            carga.set_result(lista)
+
+
+lista_recursos = ListaRecursos()
+
+
 def obtener_recursos_existentes_improductivo() -> List[Dict[str, str]]:
     """
     Obtiene los recursos existentes en smf
@@ -102,7 +175,11 @@ def buscar_orden_produccion(num_op: str, codigo_usuario: str) -> Dict[str, Any]:
     orden = lectura["orden"]
     num_op_real = orden["num_op"]
 
-    recursos = obtener_recursos_de_orden()
+    try:
+        recursos = lista_recursos.obtener()
+    except EsperaAgotada:
+        return {"ok": False, "mensaje": "Optimus está tardando demasiado en responder. "
+                                        "Intente de nuevo o avise a su supervisor."}
 
     # El código más largo contenido en el recurso del usuario: "PEG CAJ3" también está
     # dentro de "PEG CAJ3.2", y con el primero se sugería otra máquina (R-17).

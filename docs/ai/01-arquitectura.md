@@ -31,7 +31,7 @@ SmartFactory Web v2 es la versión web de la app de escritorio PyQt (`../src`) p
 
 | Ruta | Rol |
 |---|---|
-| `main.py` | App FastAPI (versión: `FastAPI(version=…)`): monta `static/`, plantillas, 5 routers, `/`, `/api/health`, WS `/ws/marcajes` (83-106) y `/ws/mqtt` (109-131). Arranca y detiene MQTT en los eventos `startup`/`shutdown` (37-66). Añade `../src` a `sys.path` (11-13) |
+| `main.py` | App FastAPI (versión: `FastAPI(version=…)`): monta `static/`, plantillas, 5 routers, `/`, `/api/health`, WS `/ws/marcajes` (92-115) y `/ws/mqtt` (118-140). Arranca y detiene MQTT en los eventos `startup`/`shutdown` (40-75) y precarga la lista de máquinas al arrancar (60-63, v20.32). Añade `../src` a `sys.path` (11-13) |
 | `config.py` | Carga `.env` desde el directorio actual, el del proyecto y el padre, sin sobrescribir variables existentes (14-41). Define 3 flags con valor por defecto **"1"** (50-52) |
 | `db/conexion.py` | Clases `dtbSmartFactory` (9-50), `dtbOptimus` (53-73), `dtbOptimus1` (76-109) y `dtbEntregasDiarias` (112-140). **Contiene credenciales en claro** |
 | `api/usuarios_api.py` | `/api/usuario/identificar-prueba` |
@@ -42,7 +42,7 @@ SmartFactory Web v2 es la versión web de la app de escritorio PyQt (`../src`) p
 | `models/schemas.py` | Modelos Pydantic de entrada. `marcaje` en los cierres es un `dict` sin esquema (57) |
 | `services/usuarios_service.py` | Identificación en Optimus `staf`; marcaje activo del usuario (memoria → BD) |
 | `services/auth_service.py` | Login de usuario elevado contra `smartfactory.superusuarios` |
-| `services/ordenes_service.py` | OP/OT, recursos y actividades (Optimus); recursos para improductivo (`macdirectorio`) |
+| `services/ordenes_service.py` | OP/OT, recursos y actividades (Optimus); lista de máquinas en memoria (`ListaRecursos`, v20.32); recursos para improductivo (`macdirectorio`) |
 | `services/marcajes_service.py` | Validaciones previas a la apertura, MAC por recurso, payload MQTT de inicio, texto del INSERT. **Lo "simulado" forma parte del camino real** |
 | `services/persistencia_marcajes_service.py` | Apertura real (productiva e improductiva), cierre heredado `cerrar_marcaje_real_bd`, relevo MT |
 | `services/cierres_service.py` | Cierres FINAL/MD/MT, `cantidadreal`, diagnóstico de negativos, último resumen |
@@ -93,7 +93,7 @@ main ─┬─ api.usuarios ── services.usuarios ─┬─ db.conexion (Opti
 huella_local.main: independiente (no importa nada del backend)
 ```
 
-\* `dtbEntregasDiarias` se importa, pero su consulta está comentada (`services/ordenes_service.py:33-52`).
+\* `dtbEntregasDiarias` se importa, pero su consulta está comentada (`services/ordenes_service.py:34-43`).
 
 **Puntos de alto acoplamiento**:
 

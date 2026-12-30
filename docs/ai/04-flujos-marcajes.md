@@ -57,7 +57,9 @@ El marcaje activo se busca **primero en memoria y después en BD** (`usuarios_se
 - La OP debe ser solo dígitos, existir en `job200` y ser elegible (`resolucion_ot_service::leer_op`); sin rango (P-20).
 - Devuelve `orden = {num_op, descripcion, cantidad}`; `num_op` es `job200.j_number`. Ya no existe `orden.num_ot` (v20.25).
 - `j_quantity` pasa a ser la cantidad cotizada.
-- Recursos: `obtener_recursos_de_orden` (14-57), **sin filtro por OP ni OT** (R-10, fuera de alcance de v20.25).
+- Recursos: `obtener_recursos_de_orden` (17-58), **sin filtro por OP ni OT** (R-10, fuera de alcance de v20.25).
+  - (v20.32) **Lista en memoria** (`ordenes_service::ListaRecursos`): la consulta recorre todas las tareas de Optimus (`wo_task200.tk_code` no tiene índice) y da lo mismo para cualquier OP, así que ya no se hace en cada búsqueda. Se carga en segundo plano al arrancar y vale 10 minutos. Al caducar, la siguiente búsqueda recibe la lista anterior sin esperar y lanza la renovación, una a la vez. Si la renovación falla, se conserva la anterior; un error o una lista vacía no se guardan. Sin lista todavía, la búsqueda espera a la carga en curso, como mucho 60 s desde que empezó; después responde 400 («Optimus está tardando demasiado…»). Una carga que pasa de 60 s se da por perdida y la siguiente búsqueda lanza otra; si la perdida termina, su lista también se guarda.
+  - La OP y su estado, el operario y las actividades se siguen leyendo de Optimus en **cada** búsqueda: con Optimus caído no se puede buscar una OP ni abrir un marcaje (sin caché de contingencia, `14-resolucion-ot.md` §0).
 - Actividades (v20.25): vigentes (`act_discont = '0'`) del centro de costo con tarea en **cualquier** OT de la OP (cotizadas) o sin tarea en ninguna (no cotizadas), por `num_op`.
 - Recurso sugerido: el código **más largo** contenido en `staf_resource` (v20.30.1; antes, el primero: a un operario de `PEG CAJ3.2` se le sugería `PEG CAJ3`).
 

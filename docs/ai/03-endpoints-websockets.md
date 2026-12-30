@@ -11,7 +11,7 @@ Leyenda de **Efecto**: L = solo lectura · M = escribe en la memoria del proceso
 | GET `/` | `main.py::inicio` | L | Sí | Sirve `templates/index.html` con `version` = `app.version`: cabecera y `?v=` del CSS y JS locales (v20.29.1) |
 | GET `/api/health` | `main.py::health_check` | L | `revisarBackend` | |
 | POST `/api/usuario/identificar-prueba` | `usuarios_api` → `identificar_usuario_prueba`, `consultar_marcaje_activo` | L | `identificarUsuario` | 404 si el usuario no existe **o si falla Optimus** (R-03) |
-| POST `/api/op/buscar` | `ordenes_api` → `buscar_orden_produccion` | L | `buscarOp`, ARR, retorno | OP numérica, existente y elegible en `job200` (sin rango, P-20). 400 con `detail` texto. Desde v20.25 ya no devuelve `orden.num_ot`. Recursos sin filtrar por OT (R-10) |
+| POST `/api/op/buscar` | `ordenes_api` → `buscar_orden_produccion` | L | `buscarOp`, ARR, retorno | OP numérica, existente y elegible en `job200` (sin rango, P-20). 400 con `detail` texto. Desde v20.25 ya no devuelve `orden.num_ot`. Recursos sin filtrar por OT (R-10); desde v20.32 salen de memoria (`04` §2) |
 | POST `/api/op/ots` (2026-11-24) | `ordenes_api` → `resolucion_ot_service::resolver_desde_optimus` | L | `elegirOtParaInicio` (inicio normal y, tras un 409 de OT, reapertura tras improductivo) | `{num_op, actividad}` → 200 `{ok, requiereEleccion, ots:[{numeroOt, titulo, secuencia}]}`; 409 rechazo de la OP y 503 `OPTIMUS_NO_DISPONIBLE`, ambos con `detail={ok, codigo, mensaje}`; 422 si `num_op` no es solo dígitos o `actividad` está en blanco |
 | POST `/api/op/buscarRecursosExistentes` | `ordenes_api` → `buscar_recursos_improductivo` | L | `SeleccionarRecurso` | Todos los recursos de `macdirectorio` |
 | POST `/api/actividades/recurso` | `obtener_actividades_por_recurso` | L | Sí | Recibe `{num_op, recurso}` (antes `num_ot`; 422 si `num_op` no es solo dígitos). Vigentes con tarea en cualquier OT de la OP |
@@ -48,8 +48,8 @@ Leyenda de **Efecto**: L = solo lectura · M = escribe en la memoria del proceso
 
 | Ruta | Al conectar | Eventos emitidos | Emisores |
 |---|---|---|---|
-| `/ws/marcajes` (83-106) | `MARCAGES_ACTIVOS_ACTUALIZADOS` con la lista en memoria | `MARCAGES_ACTIVOS_ACTUALIZADOS` (`marcajes`, opcionalmente `marcaje`, `marcaje_cerrado`, `resultado_*`) | Endpoints de marcajes; `mqtt_service._broadcast_marcajes_desde_hilo` cuando un DATOS se asocia |
-| `/ws/mqtt` (109-131) | `MQTT_ESTADO` | `MQTT_ESTADO`, `MQTT_MENSAJE_RECIBIDO` (`mensaje`, `estado`, `asociacion`, `persistencia_simulada`) | `mqtt_service` |
+| `/ws/marcajes` (92-115) | `MARCAGES_ACTIVOS_ACTUALIZADOS` con la lista en memoria | `MARCAGES_ACTIVOS_ACTUALIZADOS` (`marcajes`, opcionalmente `marcaje`, `marcaje_cerrado`, `resultado_*`) | Endpoints de marcajes; `mqtt_service._broadcast_marcajes_desde_hilo` cuando un DATOS se asocia |
+| `/ws/mqtt` (118-140) | `MQTT_ESTADO` | `MQTT_ESTADO`, `MQTT_MENSAJE_RECIBIDO` (`mensaje`, `estado`, `asociacion`, `persistencia_simulada`) | `mqtt_service` |
 
 - [C] El tipo se escribe `MARCAGES` (con G). Es el contrato vigente con `app.js:1598`.
 - [C] Los mensajes que envía el cliente se ignoran.

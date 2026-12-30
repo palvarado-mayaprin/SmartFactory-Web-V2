@@ -183,8 +183,11 @@ def bd(monkeypatch, tmp_path):
 
     import services.cierres_service as cierres
     import services.mqtt_persistencia_simulada_service as mqtt_pers
+    import services.ordenes_service as ordenes
     import services.persistencia_marcajes_service as persistencia
     from services import marcajes_estado_service
+
+    monkeypatch.setattr(ordenes, "lista_recursos", ordenes.ListaRecursos())  # sin lista de otra prueba
 
     monkeypatch.setattr(persistencia, "LOG_FILE", tmp_path / "marcajes_reales.log")
     monkeypatch.setattr(cierres, "LOG_CANTIDADREAL_NEGATIVA_FILE", tmp_path / "cantidadreal_negativos.log")

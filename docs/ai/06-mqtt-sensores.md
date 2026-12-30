@@ -21,7 +21,7 @@ Mientras tanto:
 
 - Cliente paho-mqtt 2.1.0 con `CallbackAPIVersion.VERSION1` (`services/mqtt_service.py:49-70`).
 - Broker, puerto, usuario y contraseña salen de `SMARTFACTORY_MQTT_*`, **con valores por defecto escritos en el código** (64-65, 112-113). No los copies.
-- **Arranque automático** en el evento `startup` (`main.py:37-54`). Si falla:
+- **Arranque automático** en el evento `startup` (`main.py:40-57`). Si falla:
   - Se registra el error.
   - **No hay reintento** (`iniciar` lanza excepción, `ejecutando=False`).
   - Solo un ADMIN puede pulsar *Conectar MQTT*, o hay que reiniciar uvicorn.

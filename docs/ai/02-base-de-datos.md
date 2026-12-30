@@ -64,7 +64,7 @@
 | `datossensados` | SELECT (cantidad, tiempos) | `cierres_service::_obtener_datos_cierre_datossensados` (167-216) | Cierre |
 | `mensajes_mqtt` | INSERT IGNORE | `procesar_persistencia_mqtt` (324) | Cada mensaje `-DATOS` |
 | `mensajes_mqtt` | SELECT último `cantpliegos` por MAC | `_buscar_cantpliegos_anterior` (111-154) | Cada mensaje `-DATOS` |
-| `macdirectorio` | SELECT | `marcajes_service::obtener_mac_por_recurso` (22-41), `ordenes_service::obtener_recursos_existentes_improductivo` (63-88), `mqtt_service::_obtener_macs_desde_bd` (72-85) | Apertura, improductivo, arranque MQTT |
+| `macdirectorio` | SELECT | `marcajes_service::obtener_mac_por_recurso` (22-41), `ordenes_service::obtener_recursos_existentes_improductivo` (133-159), `mqtt_service::_obtener_macs_desde_bd` (72-85) | Apertura, improductivo, arranque MQTT |
 | `superusuarios` | SELECT `*` | `auth_service::validar_usuario_elevado` (16-58). El rol se lee por **posición** `fila[8]` | Login elevado |
 
 Columnas de `resumenmarcajes` que la web **no escribe** [C]: `enviado`, `produccionUnidad`, `usuarioFinalizacion` y, hasta v20.28.0, `tipoActividad` (`16`). Quién las usa: **[?]** (P-05).
@@ -98,8 +98,8 @@ Columnas de `resumenmarcajes` que la web **no escribe** [C]: `enviado`, `producc
 | `staf` | Operarios (`staf_code`, `staf_name`, `staf_resource`, `staf_discontinued`) | `services/usuarios_service.py:34-43` |
 | `job200` | Existencia, elegibilidad (`j_status`, `j_state`, `j_locked`), descripción y cantidad de la OP (desde 2026-11-24) | `services/resolucion_ot_service.py::leer_op` |
 | `wo`, `wo_task200` | OT de la OP (`wo_job`) y tareas de la actividad para resolver la OT (desde 2026-11-24) | `services/resolucion_ot_service.py::resolver_desde_optimus` |
-| `wo200` | Solo la lista de recursos (sin filtrar por OP, R-10). Ya no se usa para buscar la OP | `services/ordenes_service.py:21-28` |
-| `wo_task200`, `wo`, `act`, `cc` | Recursos y actividades vigentes de cualquier OT de la OP (`act_discont = '0'`) | `services/ordenes_service.py:21-28, 157-218` |
+| `wo200` | Solo la lista de recursos (sin filtrar por OP, R-10). Ya no se usa para buscar la OP. Desde v20.32 se consulta al arrancar y al caducar la lista en memoria (10 min), no en cada búsqueda | `services/ordenes_service.py:24-31` |
+| `wo_task200`, `wo`, `act`, `cc` | Recursos y actividades vigentes de cualquier OT de la OP (`act_discont = '0'`) | `services/ordenes_service.py:24-31, 234-295` |
 | `wo` | `wo_number`/`tk_id` para el resumen | `services/cierres_service.py:275-307` |
 
 ### ⚠️ `username` no significa lo mismo en todas partes [C] (E4, Fase 4)
